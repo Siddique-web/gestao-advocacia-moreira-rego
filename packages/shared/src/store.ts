@@ -1,0 +1,143 @@
+import type {
+  Database, Member, Row, TableName, DocCategory, TaskStatus, Invoice,
+} from './types';
+import { emptyDb } from './types';
+import type { Change, DataProvider, UploadInput } from './provider';
+import { can, TABLE_RESOURCE, type Action, type Resource } from './rbac';
+import { todayISO } from './format';
+
+export interface AppState {
+  status: 'loading' | 'signedOut' | 'ready';
+  session: Member | null;
+  data: Database;
+  error: string | null;
+}
+
+/** Store framework-agnóstico (subscribe/getState) — consumido por React (Web) e React Native via hooks. */
+export class AppStore {
+  private state: AppState = { status: 'loading', session: null, data: emptyDb(), error: null };
+  private listeners = new Set<() => void>();
+  private unsubscribeRealtime?: () => void;
+
+  constructor(readonly provider: DataProvider) {}
+
+  getState = () => this.state;
+  subscribe = (l: () => void) => {
+    this.listeners.add(l);
+    return () => { this.listeners.delete(l); };
+  };
+  private set(patch: Partial<AppState>) {
+    this.state = { ...this.state, ...patch };
+    this.listeners.forEach((l) => l());
+  }
+
+  async init() {
+    try {
+      const m = await this.provider.getSession();
+      if (m) await this.bootstrap(m); else this.set({ status: 'signedOut' });
+    } catch (e: any) {
+      this.set({ status: 'signedOut', error: e?.message ?? String(e) });
+    }
+  }
+
+  private async bootstrap(member: Member) {
+    const data = await this.provider.loadAll();
+    this.unsubscribeRealtime?.();
+    this.set({ session: member, data, status: 'ready', error: null });
+    this.unsubscribeRealtime = this.provider.subscribe((c) => this.apply(c));
+  }
+
+  async signIn(email: string, password: string) {
+    const m = await this.provider.signIn(email, password);
+    await this.bootstrap(m);
+  }
+  async signOut() {
+    this.unsubscribeRealtime?.();
+    await this.provider.signOut();
+    this.set({ session: null, data: emptyDb(), status: 'signedOut' });
+  }
+
+  /** Aplica uma alteração (local ou vinda do tempo real) — idempotente. */
+  apply(c: Change) {
+    const data: any = { ...this.state.data };
+    let list: any[] = [...data[c.table]];
+    if (c.type === 'delete') list = list.filter((r) => r.id !== c.id);
+    else {
+      const i = list.findIndex((r) => r.id === c.row.id);
+      if (i >= 0) list[i] = c.row; else list.push(c.row);
+    }
+    data[c.table] = list;
+    let session = this.state.session;
+    if (c.table === 'members' && c.type === 'upsert' && session && c.row.id === session.id) session = c.row;
+    this.set({ data, session });
+  }
+
+  get role() { return this.state.session?.role; }
+
+  private assert(resource: Resource, action: Action) {
+    if (!can(this.role, resource, action)) throw new Error('Sem permissão para executar esta ação.');
+  }
+
+  async save<K extends TableName>(table: K, row: Partial<Row<K>>): Promise<Row<K>> {
+    const list = this.state.data[table] as any[];
+    const existing = row.id ? list.find((r) => r.id === row.id) : undefined;
+    this.assert(TABLE_RESOURCE[table], existing ? 'update' : 'create');
+    const saved = await this.provider.upsert(table, row);
+    this.apply({ table, type: 'upsert', row: saved });
+    if (table === 'cases' && existing && existing.status !== (saved as any).status) {
+      await this.save('caseEvents', {
+        caseId: saved.id, date: todayISO(), title: `Estado alterado para "${(saved as any).status}"`,
+        authorId: this.state.session?.id,
+      } as any);
+    }
+    return saved;
+  }
+
+  async remove(table: TableName, id: string) {
+    this.assert(TABLE_RESOURCE[table], 'delete');
+    await this.provider.remove(table, id);
+    this.apply({ table, type: 'delete', id });
+  }
+
+  moveTask(id: string, status: TaskStatus) {
+    return this.save('tasks', { id, status });
+  }
+
+  /** Marca fatura como paga e regista a receita correspondente. */
+  async markInvoicePaid(invoice: Invoice) {
+    this.assert('finance', 'update');
+    const c = invoice.caseId ? this.state.data.cases.find((x) => x.id === invoice.caseId) : undefined;
+    await this.save('invoices', { id: invoice.id, status: 'Pago', paidAt: todayISO() });
+    await this.save('transactions', {
+      type: 'receita', description: `Fatura ${invoice.number}`, category: 'Honorários',
+      amount: invoice.amount, date: todayISO(), invoiceId: invoice.id, clientId: invoice.clientId,
+      caseId: invoice.caseId, memberId: c?.lawyerIds[0],
+    });
+  }
+
+  async uploadDocument(
+    input: UploadInput,
+    meta: { category: DocCategory; clientId?: string; caseId?: string },
+  ) {
+    this.assert('documents', 'create');
+    const { storagePath } = await this.provider.uploadFile(input);
+    const prev = this.state.data.documents.filter(
+      (d) => d.name === input.name && d.caseId === meta.caseId && d.clientId === meta.clientId,
+    );
+    return this.save('documents', {
+      name: input.name, category: meta.category, clientId: meta.clientId, caseId: meta.caseId,
+      storagePath, mimeType: input.mimeType, size: input.size,
+      version: prev.reduce((m, d) => Math.max(m, d.version), 0) + 1,
+      uploadedBy: this.state.session?.id,
+    });
+  }
+
+  async updateOwnProfile(patch: Partial<Pick<Member, 'name' | 'avatarUrl' | 'phone' | 'professionalId'>>) {
+    const me = this.state.session;
+    if (!me) throw new Error('Sessão inválida.');
+    const saved = await this.provider.upsert('members', { id: me.id, ...patch });
+    this.apply({ table: 'members', type: 'upsert', row: saved });
+  }
+
+  getDownloadUrl(path: string) { return this.provider.getDownloadUrl(path); }
+}
