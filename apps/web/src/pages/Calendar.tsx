@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import {
   ALERT_DAY_CHOICES, EVENT_TYPES, PARTIES, PARTY_LABEL, PRIORITIES, daysUntil, formatMZN, formatTime, fromLocalInput, maputoDate, todayISO, toLocalInput,
   urgencyOf, URGENCY_LABEL, useDb, usePermission, useStore, formatDate, type CalendarEvent,
@@ -18,11 +18,7 @@ export default function CalendarPage() {
   const db = useDb(); const store = useStore(); const can = usePermission();
   const [cursor, setCursor] = useState(todayISO().slice(0, 7));
   const [sel, setSel] = useState(todayISO());
-  const sheetRef = useRef<HTMLDivElement>(null);
-  function choose(day: string) {
-    setSel(day);
-    requestAnimationFrame(() => sheetRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
-  }
+  function choose(day: string) { setSel(day); }
   const [edit, setEdit] = useState<Partial<CalendarEvent> | null>(null);
   const [y, m] = cursor.split('-').map(Number);
   const startDow = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
@@ -64,7 +60,7 @@ export default function CalendarPage() {
                 {(byDay[c]?.length ?? 0) > 2 && <span className="more">+{(byDay[c]?.length ?? 0) - 2}</span>}
               </div>) : <div key={i} className="cell off" />)}
           </div>
-          <div className="day-sheet" ref={sheetRef}>
+          <div className="day-sheet">
             <h3>{weekdayLong(sel)} · {formatDate(sel)}</h3>
             {dayEvents.length === 0 ? <Empty text="Nada programado neste dia." /> : dayEvents.map((e) => <EventRow key={e.id} e={e} onEdit={() => setEdit(e)} onToggle={() => toggleDone(e)} can={can('calendar', 'update')} />)}
           </div>

@@ -49,9 +49,14 @@ a{color:var(--violet)}
 .notify{margin-left:auto}
 .bell{position:relative;width:40px;height:40px;padding:0;display:grid;place-items:center}
 .bell-count{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:#e11d48;color:#fff;font-size:10px;line-height:18px;font-weight:800}
-.notify-pop{width:min(380px,calc(100vw - 32px));max-height:70vh;overflow:auto}
+.notify-pop{position:fixed;top:64px;right:12px;left:auto;width:min(380px,calc(100vw - 24px));max-height:min(70vh,calc(100dvh - 88px));overflow:auto;z-index:80}
 .notify-pop strong{display:block;padding:8px 10px 0}
-.notify-pop .muted{padding:0 10px 8px}
+.notify-pop>.muted{padding:0 10px 8px}
+.notify-item{display:flex;align-items:flex-start;gap:6px}
+.notify-item a{flex:1;min-width:0}
+.notify-item .btn{flex:none;margin-top:8px}
+.notify-split{margin:4px 10px 0;padding-top:10px;border-top:1px solid var(--line);font-size:12px;font-weight:800;color:var(--muted)}
+.notify-read a{opacity:.72}
 .debt{border-left:4px solid #e11d48}
 .top-user small{display:block;color:var(--muted);font-weight:500;font-size:11px}
 .nav-toggle,.nav-backdrop{display:none}
@@ -198,9 +203,11 @@ tbody tr:hover{background:#fafbff}tr.click{cursor:pointer}
   .cal-nav{grid-template-columns:1fr}
   .shell-lock{height:auto;overflow:visible}
   .shell-lock .workspace,.shell-lock .canvas,.shell-lock .content{height:auto;overflow:visible;display:block}
-  .shell-lock .cal{grid-auto-rows:auto}
+  .shell-lock .cal-layout>.card{display:block;height:auto;overflow:visible}
+  .shell-lock .cal{display:grid;flex:none;height:auto;min-height:0;overflow:visible;grid-auto-rows:auto}
   .shell-lock .cell{min-height:72px}
-  .shell-lock .cal-side{height:auto;max-height:none;overflow:visible}
+  .shell-lock .day-sheet{max-height:none;overflow:visible}
+  .shell-lock .cal-side,.cal-side{position:static;height:auto;max-height:none;overflow:visible}
 }
 @media(max-width:760px){
   .g4,.g3{grid-template-columns:1fr 1fr}
@@ -223,9 +230,8 @@ tbody tr:hover{background:#fafbff}tr.click{cursor:pointer}
   .tile b,.chart-card .total{font-size:22px}
   .cal{gap:3px}
   .cal .dow{font-size:10px;letter-spacing:0;padding-bottom:4px}
-  .cell{min-height:56px;padding:4px;border-radius:10px;gap:2px}
+  .cell{min-height:68px;padding:4px;border-radius:10px;gap:2px}
   .cell .dot{font-size:9px;padding:1px 3px;line-height:1.25}
-  .cal-side{position:sticky;bottom:0;z-index:4;max-height:42vh}
   table.cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   table.cards,table.cards tbody,table.cards tr,table.cards td{display:block;width:100%}
   table.cards tr{border:1px solid #eef0f6;border-radius:14px;margin-bottom:8px;padding:6px 0;background:#fff}

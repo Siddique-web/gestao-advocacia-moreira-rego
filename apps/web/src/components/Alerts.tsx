@@ -1,9 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { alertPlan, officeAlerts, useDb } from '@adv/shared';
+import { alertPlan, officeAlerts, useDb, type OfficeAlert } from '@adv/shared';
 import { readAlertPrefs } from '../alertPrefs';
 
 const SOUNDED = 'adv.alert.sounded';
+const READ = 'adv.alert.read';
+
+function loadRead(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(READ) || '[]');
+    return Array.isArray(raw) ? raw.filter((id) => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 function playChime() {
   const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -38,8 +48,10 @@ async function armDevice(alerts: { id: string; title: string; body: string; when
 export default function Alerts() {
   const db = useDb();
   const navigate = useNavigate();
+  const box = useRef<HTMLDivElement>(null);
   const [prefs, setPrefs] = useState(readAlertPrefs);
   const [open, setOpen] = useState(false);
+  const [readIds, setReadIds] = useState(loadRead);
   useEffect(() => {
     const sync = () => setPrefs(readAlertPrefs());
     window.addEventListener('adv-alert-prefs', sync);
@@ -48,7 +60,33 @@ export default function Alerts() {
   }, []);
   const alerts = useMemo(() => officeAlerts(db, prefs.days), [db, prefs.days]);
   const plan = useMemo(() => alertPlan(db, prefs.days), [db, prefs.days]);
-  const ringing = alerts.filter((a) => a.sound);
+  const read = useMemo(() => new Set(readIds), [readIds]);
+  const unread = alerts.filter((a) => !read.has(a.id));
+  const seen = alerts.filter((a) => read.has(a.id));
+  const ringing = unread.filter((a) => a.sound);
+
+  function markRead(id: string) {
+    setReadIds((prev) => {
+      const next = [...new Set([...prev, id])].filter((x) => alerts.some((a) => a.id === x));
+      localStorage.setItem(READ, JSON.stringify(next));
+      return next;
+    });
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (box.current?.contains(e.target as Node)) return;
+      setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!prefs.sound || ringing.length === 0) return;
@@ -71,22 +109,37 @@ export default function Alerts() {
   }, [plan]);
 
   return (
-    <div className="menu notify">
-      <button type="button" className="btn ghost bell" aria-label={`Notificações, ${alerts.length}`} onClick={() => { setOpen((v) => !v); void armDevice(plan); }}>
+    <div className="menu notify" ref={box}>
+      <button type="button" className="btn ghost bell" aria-label={`Notificações, ${unread.length} por ler`} aria-expanded={open} onClick={() => { setOpen((v) => !v); void armDevice(plan); }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4" /></svg>
-        {alerts.length > 0 && <span className="bell-count">{alerts.length > 9 ? '9+' : alerts.length}</span>}
+        {unread.length > 0 && <span className="bell-count">{unread.length > 9 ? '9+' : unread.length}</span>}
       </button>
       {open && (
         <div className="menu-pop notify-pop">
           <strong>Notificações</strong>
           <p className="muted">Alertas quando faltam {prefs.days} dia(s), ou os dias escolhidos em cada prazo. O telemóvel também toca fora da aplicação depois do início de sessão.</p>
-          {alerts.length === 0 ? <div className="empty">Nada por cumprir nesta janela.</div> : alerts.slice(0, 12).map((a) => (
-            <a key={a.id} href={a.href} onClick={(e) => { e.preventDefault(); setOpen(false); navigate(a.href); }}>
-              <span>{a.title}<div className="muted">{a.body}</div></span>
-            </a>
+          {unread.length === 0 ? <div className="empty">Nada por ler.</div> : unread.map((a) => (
+            <AlertRow key={a.id} alert={a} onOpen={() => { setOpen(false); navigate(a.href); }} action={<button type="button" className="btn ghost small" onClick={() => markRead(a.id)}>Lida</button>} />
           ))}
+          {seen.length > 0 && (
+            <div className="notify-read">
+              <div className="notify-split">Lidas</div>
+              {seen.map((a) => <AlertRow key={a.id} alert={a} onOpen={() => { setOpen(false); navigate(a.href); }} />)}
+            </div>
+          )}
         </div>
       )}
+    </div>
+  );
+}
+
+function AlertRow({ alert, onOpen, action }: { alert: OfficeAlert; onOpen: () => void; action?: ReactNode }) {
+  return (
+    <div className="notify-item">
+      <a href={alert.href} onClick={(e) => { e.preventDefault(); onOpen(); }}>
+        <span>{alert.title}<div className="muted">{alert.body}</div></span>
+      </a>
+      {action}
     </div>
   );
 }
