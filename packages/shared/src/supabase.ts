@@ -8,6 +8,7 @@ import { uid } from './format';
 export const TABLE_DB: Record<TableName, string> = {
   members: 'members', clients: 'clients', cases: 'cases', caseEvents: 'case_events', tasks: 'tasks',
   events: 'calendar_events', documents: 'documents', transactions: 'transactions', invoices: 'invoices',
+  activity: 'activity',
 };
 const DB_TABLE_TO_TS = Object.fromEntries(Object.entries(TABLE_DB).map(([k, v]) => [v, k])) as Record<string, TableName>;
 
@@ -53,7 +54,10 @@ export function createSupabaseProvider(client: SupabaseClient, bucket = 'documen
       const db: any = emptyDb();
       await Promise.all(TABLES.map(async (t) => {
         const { data, error } = await client.from(TABLE_DB[t]).select('*');
-        if (error) throw new Error(`Falha ao carregar ${t}: ${error.message}`);
+        if (error) {
+          if (t === 'activity') { db[t] = []; return; }
+          throw new Error(`Falha ao carregar ${t}: ${error.message}`);
+        }
         db[t] = (data ?? []).map(fromRow);
       }));
       return db as Database;

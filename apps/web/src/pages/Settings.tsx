@@ -53,7 +53,7 @@ export default function Settings() {
         </div>
       </Card>
       <Card title="Sessão e dados">
-        <p className="muted">Papel <b>{ROLE_LABEL[me.role]}</b> — o acesso a cada módulo é controlado por RBAC (interface) e Row Level Security (base de dados). Fuso horário: Africa/Maputo (UTC+2). Moeda: MZN.</p>
+        <p className="muted">Papel <b>{ROLE_LABEL[me.role]}</b> — o acesso a cada módulo é controlado por RBAC (interface) e Row Level Security (base de dados). Sede: Beira, Moçambique. Hora local: UTC+2. Moeda: MZN.</p>
         {provider.mode === 'demo' && <button className="btn danger" onClick={async () => { if (confirm('Repor todos os dados de demonstração?')) { await (provider as any).reset(); location.reload(); } }}>Repor dados demo</button>}
       </Card>
     </>

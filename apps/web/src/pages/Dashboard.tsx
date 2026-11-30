@@ -95,7 +95,7 @@ export default function Dashboard() {
       <div className="stats-head">
         <div>
           <h1>Estatísticas do escritório</h1>
-          <p className="muted">Moreira Rêgo · atualizado às {updated.toTimeString().slice(0, 5)}</p>
+          <p className="muted">Moreira Rêgo · Beira · atualizado às {updated.toTimeString().slice(0, 5)}</p>
         </div>
         <div className="pills">
           {PILLS.map((p) => (

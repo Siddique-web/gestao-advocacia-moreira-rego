@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
-  ALERT_DAY_CHOICES, EVENT_TYPES, PARTIES, PARTY_LABEL, PRIORITIES, daysUntil, formatMZN, formatTime, fromLocalInput, maputoDate, todayISO, toLocalInput,
+  ALERT_DAY_CHOICES, EVENT_TYPES, PARTIES, PARTY_LABEL, PRIORITIES, daysUntil, formatDateTime, formatMZN, formatTime, fromLocalInput, maputoDate, todayISO, toLocalInput,
   urgencyOf, URGENCY_LABEL, useDb, usePermission, useStore, formatDate, type CalendarEvent,
 } from '@adv/shared';
 import { Badge, Card, Empty, Field, Input, Modal, PageHeader, priorityTone, urgencyTone, useAsync, useDraft } from '../components/ui';
@@ -96,6 +96,9 @@ function EventRow({ e, onEdit, onToggle, can, showDate }: { e: CalendarEvent; on
           {!e.done && e.type !== 'Reunião' && days <= 7 && <Badge tone={urgencyTone(u)}>{URGENCY_LABEL[u]}</Badge>}
           <Badge tone={e.done ? 'green' : 'neutral'}>{e.done ? 'Cumprido' : 'Por cumprir'}</Badge>
         </div>
+        {db.activity.filter((a) => a.entity === 'events' && a.entityId === e.id).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 1).map((a) => (
+          <div className="muted" key={a.id}>{a.from} → {a.to} · {db.members.find((m) => m.id === a.authorId)?.name ?? 'Utilizador'} · {formatDateTime(a.at)}</div>
+        ))}
       </div>
       {can && <button className="btn ghost small" onClick={onToggle}>{e.done ? 'Reabrir' : 'Concluir'}</button>}
     </div>
@@ -121,7 +124,7 @@ function EventForm({ initial, onClose }: { initial: Partial<CalendarEvent>; onCl
         <Field label="Quem tem de cumprir"><select className="input" value={d.party ?? 'advogado'} onChange={(e) => set('party', e.target.value as CalendarEvent['party'])}>{PARTIES.map((p) => <option key={p} value={p}>{PARTY_LABEL[p]}</option>)}</select></Field>
         <Field label="Alertar faltando (dias)"><select className="input" value={d.alertDays ?? 5} onChange={(e) => set('alertDays', Number(e.target.value))}>{ALERT_DAY_CHOICES.map((n) => <option key={n} value={n}>{n} {n === 1 ? 'dia' : 'dias'}</option>)}</select></Field>
         {d.type === 'Custo' && <Field label="Valor a cumprir (MZN)" span><Input inputMode="decimal" value={d.amount != null ? String(d.amount) : ''} onChange={(e) => set('amount', e.target.value ? Number(e.target.value.replace(',', '.')) : undefined)} /></Field>}
-        <Field label="Data e hora (Maputo)"><Input type="datetime-local" value={toLocalInput(d.startAt)} onChange={(e) => e.target.value && set('startAt', fromLocalInput(e.target.value))} /></Field>
+        <Field label="Data e hora (Beira)"><Input type="datetime-local" value={toLocalInput(d.startAt)} onChange={(e) => e.target.value && set('startAt', fromLocalInput(e.target.value))} /></Field>
         <Field label="Local"><Input value={d.location ?? ''} onChange={(e) => set('location', e.target.value)} /></Field>
         <Field label="Processo"><select className="input" value={d.caseId ?? ''} onChange={(e) => set('caseId', e.target.value || undefined)}><option value="">—</option>{db.cases.map((c) => <option key={c.id} value={c.id}>{c.number}</option>)}</select></Field>
         <Field label="Cliente"><select className="input" value={d.clientId ?? ''} onChange={(e) => set('clientId', e.target.value || undefined)}><option value="">—</option>{db.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>

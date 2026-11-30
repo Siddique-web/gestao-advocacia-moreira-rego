@@ -20,7 +20,7 @@ export default function CaseImport({ onClose }: { onClose: () => void }) {
       heading: 'Processos',
       rows: [
         [...CASE_IMPORT_HEADERS],
-        ['EXEMPLO/2026', 'Tribunal Judicial da Cidade de Maputo', client?.name ?? '', client?.nuit ?? '', lawyer?.name ?? '', 'Cível', 'Aberto', '0', todayISO(), '', '', '', 'Apague esta linha. Ela não é importada.'],
+        ['EXEMPLO/2026', 'Tribunal Judicial da Beira', client?.name ?? '', client?.nuit ?? '', lawyer?.name ?? '', 'Cível', 'Aberto', '0', todayISO(), '', '', '', 'Apague esta linha. Ela não é importada.'],
       ],
     }]);
   }

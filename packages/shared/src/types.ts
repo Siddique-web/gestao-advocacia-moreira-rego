@@ -174,6 +174,19 @@ export interface Invoice extends Base {
   paidAt?: string;
 }
 
+/** Histórico de mudanças de estado, visível para toda a equipa. */
+export interface Activity extends Base {
+  entity: 'tasks' | 'cases' | 'invoices' | 'events';
+  entityId: string;
+  title: string;
+  field: 'estado';
+  from?: string;
+  to: string;
+  authorId?: string;
+  /** Momento ISO da alteração. */
+  at: string;
+}
+
 export interface Database {
   members: Member[];
   clients: Client[];
@@ -184,12 +197,13 @@ export interface Database {
   documents: DocumentItem[];
   transactions: Transaction[];
   invoices: Invoice[];
+  activity: Activity[];
 }
 export type TableName = keyof Database;
 export type Row<K extends TableName> = Database[K][number];
 export const TABLES: TableName[] = [
-  'members', 'clients', 'cases', 'caseEvents', 'tasks', 'events', 'documents', 'transactions', 'invoices',
+  'members', 'clients', 'cases', 'caseEvents', 'tasks', 'events', 'documents', 'transactions', 'invoices', 'activity',
 ];
 export const emptyDb = (): Database => ({
-  members: [], clients: [], cases: [], caseEvents: [], tasks: [], events: [], documents: [], transactions: [], invoices: [],
+  members: [], clients: [], cases: [], caseEvents: [], tasks: [], events: [], documents: [], transactions: [], invoices: [], activity: [],
 });

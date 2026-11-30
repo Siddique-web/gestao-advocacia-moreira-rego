@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { PRIORITIES, TASK_STATUSES, daysUntil, formatDate, useDb, usePermission, useStore, type Task, type TaskStatus } from '@adv/shared';
+import { PRIORITIES, TASK_STATUSES, daysUntil, formatDate, formatDateTime, useDb, usePermission, useStore, type Task, type TaskStatus } from '@adv/shared';
 import { Badge, Field, Input, Modal, PageHeader, priorityTone, useAsync, useDraft } from '../components/ui';
 
 export default function Tasks() {
@@ -47,6 +47,7 @@ export default function Tasks() {
                       {member(t.assigneeId) && <span>{member(t.assigneeId)}</span>}
                     </div>
                     {(t.caseId || t.clientId) && <div className="meta" style={{ marginTop: 6 }}>{t.caseId ? 'Processo ' + db.cases.find((c) => c.id === t.caseId)?.number : db.clients.find((c) => c.id === t.clientId)?.name}</div>}
+                    <StatusLine db={db} entity="tasks" entityId={t.id} />
                     {canMove && (
                       <select className="input" style={{ marginTop: 8 }} value={t.status} onClick={(e) => e.stopPropagation()} onChange={(e) => move(t.id, e.target.value as TaskStatus)}>
                         {TASK_STATUSES.map((s) => <option key={s}>{s}</option>)}
@@ -58,6 +59,18 @@ export default function Tasks() {
       </div>
       {edit && <TaskForm initial={edit} onClose={() => setEdit(null)} />}
     </>
+  );
+}
+
+function StatusLine({ db, entity, entityId, full }: { db: ReturnType<typeof useDb>; entity: string; entityId?: string; full?: boolean }) {
+  const rows = db.activity.filter((a) => a.entity === entity && a.entityId === entityId).sort((a, b) => b.at.localeCompare(a.at));
+  const shown = full ? rows : rows.slice(0, 1);
+  if (shown.length === 0) return null;
+  const who = (id?: string) => db.members.find((m) => m.id === id)?.name ?? 'Utilizador';
+  return (
+    <div className="muted" style={{ marginTop: 6 }}>
+      {shown.map((a) => <div key={a.id}>{a.from ? `${a.from} → ${a.to}` : `Estado ${a.to}`} · {who(a.authorId)} · {formatDateTime(a.at)}</div>)}
+    </div>
   );
 }
 
@@ -83,6 +96,8 @@ function TaskForm({ initial, onClose }: { initial: Partial<Task>; onClose: () =>
         <Field label="Estado"><select className="input" value={d.status} onChange={(e) => set('status', e.target.value as TaskStatus)}>{TASK_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></Field>
         <Field label="Caso (opcional)"><select className="input" value={d.caseId ?? ''} onChange={(e) => set('caseId', e.target.value || undefined)}><option value="">—</option>{db.cases.map((c) => <option key={c.id} value={c.id}>{c.number}</option>)}</select></Field>
         <Field label="Cliente (opcional)"><select className="input" value={d.clientId ?? ''} onChange={(e) => set('clientId', e.target.value || undefined)}><option value="">—</option>{db.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+        <h3 style={{ margin: '8px 0' }}>Atualizações de estado</h3>
+        <StatusLine db={db} entity="tasks" entityId={d.id} full />
         {error && <div className="alert">{error}</div>}
         <div className="form-actions">
           {d.id && can('tasks', 'delete') && <button type="button" className="btn danger" style={{ marginRight: 'auto' }} onClick={() => { if (confirm('Eliminar esta tarefa?')) void run(async () => { await store.remove('tasks', d.id!); onClose(); }); }}>Eliminar</button>}

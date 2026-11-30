@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
-  PERIOD_LABEL, clientDebts, dashboardMetrics, formatCompactMZN, formatDate, formatMZN, invoiceStatus, monthlySeries, parseMZN,
+  PERIOD_LABEL, clientDebts, dashboardMetrics, formatCompactMZN, formatDate, formatDateTime, formatMZN, invoiceStatus, monthlySeries, parseMZN,
   periodRange, todayISO, addDays, useDb, usePermission, useStore, type Invoice, type PeriodPreset, type Transaction,
 } from '@adv/shared';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -61,7 +61,7 @@ export default function Finance() {
           <div className="table-wrap"><table className="cards">
             <thead><tr><th>Nº</th><th>Cliente</th><th>Processo</th><th>Valor</th><th>Emissão</th><th>Vencimento</th><th>Estado</th><th /></tr></thead>
             <tbody>{[...db.invoices].sort((a, b) => b.issueDate.localeCompare(a.issueDate)).map((i) => { const s = invoiceStatus(i); return (
-              <tr key={i.id}><td data-label="Nº"><strong>{i.number}</strong></td><td data-label="Cliente">{client(i.clientId)}</td><td data-label="Processo">{db.cases.find((c) => c.id === i.caseId)?.number ?? '—'}</td><td data-label="Valor">{formatMZN(i.amount)}</td><td data-label="Emissão">{formatDate(i.issueDate)}</td><td data-label="Vencimento">{formatDate(i.dueDate)}</td><td data-label="Estado"><Badge tone={invoiceTone(s)}>{s}</Badge></td>
+              <tr key={i.id}><td data-label="Nº"><strong>{i.number}</strong></td><td data-label="Cliente">{client(i.clientId)}</td><td data-label="Processo">{db.cases.find((c) => c.id === i.caseId)?.number ?? '—'}</td><td data-label="Valor">{formatMZN(i.amount)}</td><td data-label="Emissão">{formatDate(i.issueDate)}</td><td data-label="Vencimento">{formatDate(i.dueDate)}</td><td data-label="Estado"><Badge tone={invoiceTone(s)}>{s}</Badge>{db.activity.filter((a) => a.entity === 'invoices' && a.entityId === i.id).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 1).map((a) => <div className="muted" key={a.id}>{a.from ? `${a.from} → ${a.to}` : a.to} · {db.members.find((m) => m.id === a.authorId)?.name ?? 'Utilizador'} · {formatDateTime(a.at)}</div>)}</td>
                 <td data-label="Ações" className="row gap">{s !== 'Pago' && can('finance', 'update') && <button className="btn small" onClick={() => run(() => store.markInvoicePaid(i))}>Marcar paga</button>}
                   {can('finance', 'update') && s !== 'Pago' && <button className="btn ghost small" onClick={() => setInv(i)}>Editar</button>}</td></tr>); })}</tbody>
           </table></div>)) : (txs.length === 0 ? <Empty text="Sem movimentos no período." /> : (

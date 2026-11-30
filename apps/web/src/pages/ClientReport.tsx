@@ -28,7 +28,7 @@ export default function ClientReport() {
         actions={<div className="no-print row gap"><Link className="btn ghost" to="/clientes">Voltar</Link><button className="btn ghost" onClick={() => exportPdf(title, sections())}>PDF</button><button className="btn" onClick={() => exportExcel(`dossier-${client.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.xls`, title, sections())}>Excel</button></div>} />
       <header className="letterhead">
         <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Moreira Rêgo" />
-        <div><strong>Moreira Rêgo Advogado</strong><div className="muted">Maputo, Moçambique · {client.name}</div></div>
+        <div><strong>Moreira Rêgo Advogado</strong><div className="muted">Beira, Moçambique · {client.name}</div></div>
       </header>
       <section className="card">
         <h3>Identificação</h3>

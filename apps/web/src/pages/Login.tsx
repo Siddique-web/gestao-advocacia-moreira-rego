@@ -21,7 +21,7 @@ export default function Login() {
     <div className="login">
       <form className="login-card" onSubmit={submit}>
         <h1 className="login-brand"><img src="/logo.png" alt="Moreira Rêgo Advogado" /></h1>
-        <p className="muted">Sistema de gestão do escritório</p>
+        <p className="muted">Sistema de gestão do escritório · Beira, Moçambique</p>
         <div className="grid" style={{ marginTop: 18 }}>
           <Field label="E-mail"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required /></Field>
           <Field label="Palavra-passe"><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></Field>

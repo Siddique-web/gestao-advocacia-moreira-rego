@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AREAS, CASE_STATUSES, PARTY_LABEL, formatDate, formatMZN, normalize, parseMZN, todayISO, useDb, usePermission, useStore,
+  AREAS, CASE_STATUSES, PARTY_LABEL, formatDate, formatDateTime, formatMZN, normalize, parseMZN, todayISO, useDb, usePermission, useStore,
   type Case,
 } from '@adv/shared';
 import { Badge, Card, Empty, Field, Input, Modal, PageHeader, caseTone, useAsync, useDraft } from '../components/ui';
@@ -137,6 +137,12 @@ function CaseDetail({ c, onClose, onEdit }: { c: Case; onClose: () => void; onEd
         </div>
       ))}
       <p className="muted">Tarefas associadas: {tasks.length} ({tasks.filter((t) => t.status !== 'Concluído').length} em aberto)</p>
+      <h3 style={{ margin: '16px 0 10px' }}>Quem atualizou o estado</h3>
+      {db.activity.filter((a) => a.entity === 'cases' && a.entityId === c.id).sort((a, b) => b.at.localeCompare(a.at)).length === 0
+        ? <p className="muted">Ainda sem alterações de estado registadas nesta sessão.</p>
+        : db.activity.filter((a) => a.entity === 'cases' && a.entityId === c.id).sort((a, b) => b.at.localeCompare(a.at)).map((a) => (
+          <div className="list-item" key={a.id}><div><strong>{a.from ? `${a.from} → ${a.to}` : a.to}</strong><div className="muted">{db.members.find((m) => m.id === a.authorId)?.name ?? 'Utilizador'} · {formatDateTime(a.at)}</div></div></div>
+        ))}
       <h3 style={{ margin: '16px 0 10px' }}>Linha do tempo / andamentos</h3>
       {can('cases', 'create') && (
         <form className="row gap wrap" style={{ marginBottom: 14 }} onSubmit={(e) => { e.preventDefault(); if (!title.trim()) return; void run(async () => { await store.save('caseEvents', { caseId: c.id, date: todayISO(), title, description: desc, authorId: store.getState().session?.id }); setTitle(''); setDesc(''); }); }}>

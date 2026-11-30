@@ -98,7 +98,7 @@ export function officeAlerts(db: Database, fallbackDays = DEFAULT_ALERT_DAYS): O
   return out.sort((a, b) => a.days - b.days || a.title.localeCompare(b.title));
 }
 
-/** Momento em que o alerta deve tocar: de manhã, em Maputo, N dias antes. */
+/** Momento em que o alerta deve tocar: de manhã, em Beira, N dias antes. */
 export function alertFireDate(due: string, leadDays: number): Date {
   const day = addDays(due, -Math.max(0, leadDays));
   return new Date(`${day}T08:00:00+02:00`);

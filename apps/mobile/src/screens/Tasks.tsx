@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { PRIORITIES, TASK_STATUSES, daysUntil, formatDate, useDb, usePermission, useStore, type Priority, type TaskStatus } from '@adv/shared';
+import { PRIORITIES, TASK_STATUSES, daysUntil, formatDate, formatDateTime, useDb, usePermission, useStore, type Priority, type TaskStatus } from '@adv/shared';
 import { Badge, Btn, Card, Empty, Input, Row, Screen, Segmented, Sheet, s, tone, useAsync } from '../ui';
 import { C } from '../theme';
 
@@ -22,6 +22,9 @@ export default function Tasks() {
             <Row><Badge tone={tone.priority(t.priority)}>{t.priority}</Badge>
               {t.dueDate ? <Badge tone={t.status !== 'Concluído' && daysUntil(t.dueDate) < 0 ? 'red' : 'neutral'}>{formatDate(t.dueDate)}</Badge> : null}
               <Text style={s.muted}>{db.members.find((m) => m.id === t.assigneeId)?.name}</Text></Row>
+            {db.activity.filter((a) => a.entity === 'tasks' && a.entityId === t.id).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 1).map((a) => (
+              <Text key={a.id} style={s.muted}>{a.from ? `${a.from} → ${a.to}` : a.to} · {db.members.find((m) => m.id === a.authorId)?.name ?? 'Utilizador'} · {formatDateTime(a.at)}</Text>
+            ))}
             {can('tasks', 'update') && <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
               {i > 0 && <Btn kind="ghost" title={`← ${TASK_STATUSES[i - 1]}`} onPress={() => void run(() => store.moveTask(t.id, TASK_STATUSES[i - 1]))} />}
               {i < 2 && <Btn kind="ghost" title={`${TASK_STATUSES[i + 1]} →`} onPress={() => void run(() => store.moveTask(t.id, TASK_STATUSES[i + 1]))} />}

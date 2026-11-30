@@ -6,7 +6,7 @@ import {
 } from '@adv/shared';
 import { Badge, Card, Empty, Field, Input, Modal, PageHeader, caseTone, invoiceTone, useAsync, useDraft } from '../components/ui';
 
-const blank = (): Partial<Client> => ({ type: 'singular', status: 'Ativo', name: '', nuit: '', province: 'Maputo Cidade' });
+const blank = (): Partial<Client> => ({ type: 'singular', status: 'Ativo', name: '', nuit: '', province: 'Sofala' });
 
 export default function Clients() {
   const db = useDb(); const store = useStore(); const can = usePermission();

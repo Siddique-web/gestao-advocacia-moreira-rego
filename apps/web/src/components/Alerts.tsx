@@ -112,14 +112,14 @@ export default function Alerts() {
     <div className="menu notify" ref={box}>
       <button type="button" className="btn ghost bell" aria-label={`Notificações, ${unread.length} por ler`} aria-expanded={open} onClick={() => { setOpen((v) => !v); void armDevice(plan); }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4" /></svg>
-        {unread.length > 0 && <span className="bell-count">{unread.length > 9 ? '9+' : unread.length}</span>}
+        {unread.length > 0 && <span className="bell-count">{unread.length}</span>}
       </button>
       {open && (
         <div className="menu-pop notify-pop">
           <strong>Notificações</strong>
           <p className="muted">Alertas quando faltam {prefs.days} dia(s), ou os dias escolhidos em cada prazo. O telemóvel também toca fora da aplicação depois do início de sessão.</p>
           {unread.length === 0 ? <div className="empty">Nada por ler.</div> : unread.map((a) => (
-            <AlertRow key={a.id} alert={a} onOpen={() => { setOpen(false); navigate(a.href); }} action={<button type="button" className="btn ghost small" onClick={() => markRead(a.id)}>Lida</button>} />
+            <AlertRow key={a.id} alert={a} onOpen={() => { markRead(a.id); setOpen(false); navigate(a.href); }} action={<button type="button" className="btn ghost small" onClick={() => markRead(a.id)}>Lida</button>} />
           ))}
           {seen.length > 0 && (
             <div className="notify-read">

@@ -3,7 +3,7 @@
 export type DocSection = { heading: string; rows: (string | number)[][] };
 
 const FIRM = 'Moreira Rêgo Advogado';
-const PLACE = 'Maputo, Moçambique';
+const PLACE = 'Beira, Moçambique';
 
 async function logoDataUrl() {
   try {

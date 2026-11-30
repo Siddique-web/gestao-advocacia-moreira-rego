@@ -1,6 +1,7 @@
 import type { Database, Member, Row, TableName } from './types';
 import type { Change, DataProvider, UploadInput } from './provider';
 import { uid } from './format';
+import { TABLES } from './types';
 import { buildSeed, ORG_ID } from './seed';
 
 export interface KV {
@@ -31,6 +32,7 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
     if (db && !force) return db;
     const raw = await storage.getItem(DB_KEY);
     db = raw ? (JSON.parse(raw) as Database) : buildSeed();
+    for (const table of TABLES) if (!Array.isArray(db[table])) (db[table] as unknown[]) = [];
     if (!raw) await persist();
     return db;
   }

@@ -48,7 +48,7 @@ a{color:var(--violet)}
 .top-user{display:flex;align-items:center;gap:8px;font-weight:700}
 .notify{margin-left:auto}
 .bell{position:relative;width:40px;height:40px;padding:0;display:grid;place-items:center}
-.bell-count{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:#e11d48;color:#fff;font-size:10px;line-height:18px;font-weight:800}
+.bell-count{position:absolute;top:-6px;right:-8px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#e11d48;color:#fff;font-size:10px;line-height:18px;font-weight:800;text-align:center}
 .notify-pop{position:fixed;top:64px;right:12px;left:auto;width:min(380px,calc(100vw - 24px));max-height:min(70vh,calc(100dvh - 88px));overflow:auto;z-index:80}
 .notify-pop strong{display:block;padding:8px 10px 0}
 .notify-pop>.muted{padding:0 10px 8px}

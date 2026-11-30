@@ -103,5 +103,5 @@ export function buildSeed(): Database {
     { ...b('x-e1'), type: 'despesa', description: 'Custas judiciais e preparos', category: 'Custas', amount: 45000, date: d(-9), caseId: 'p5' },
   );
 
-  return { members, clients, cases, caseEvents, tasks, events, documents, transactions, invoices };
+  return { members, clients, cases, caseEvents, tasks, events, documents, transactions, invoices, activity: [] };
 }
