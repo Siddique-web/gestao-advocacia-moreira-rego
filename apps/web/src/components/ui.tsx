@@ -38,7 +38,7 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
 export const PageHeader = ({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) => (
   <div className="page-head">
     <div><h1>{title}</h1>{subtitle && <p className="muted">{subtitle}</p>}</div>
-    <div className="row gap">{actions}</div>
+    <div className="page-actions">{actions}</div>
   </div>
 );
 export const Empty = ({ text }: { text: string }) => <div className="empty">{text}</div>;
