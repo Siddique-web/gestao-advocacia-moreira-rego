@@ -5,6 +5,7 @@ import {
   type Case,
 } from '@adv/shared';
 import { Badge, Card, Empty, Field, Input, Modal, PageHeader, caseTone, useAsync, useDraft } from '../components/ui';
+import CaseImport from './CaseImport';
 
 const blank = (): Partial<Case> => ({ area: 'Cível', status: 'Aberto', lawyerIds: [], value: 0, openedAt: todayISO(), number: '', court: '' });
 
@@ -12,6 +13,7 @@ export default function Cases() {
   const db = useDb(); const store = useStore(); const can = usePermission();
   const [q, setQ] = useState(''); const [status, setStatus] = useState(''); const [area, setArea] = useState('');
   const [edit, setEdit] = useState<Partial<Case> | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [viewId, setViewId] = useState<string | null>(null);
   const clientName = (id: string) => db.clients.find((c) => c.id === id)?.name ?? '—';
   const lawyers = db.members.filter((m) => m.role === 'advogado' || m.role === 'administrador');
@@ -29,7 +31,10 @@ export default function Cases() {
   return (
     <>
       <PageHeader title="Casos e processos" subtitle={`${db.cases.filter((c) => c.status !== 'Encerrado').length} ativos · ${db.cases.length} no total`}
-        actions={can('cases', 'create') && <button className="btn" onClick={() => setEdit(blank())}>+ Novo caso</button>} />
+        actions={can('cases', 'create') && <>
+          <button className="btn ghost" onClick={() => setImportOpen(true)}>Importar</button>
+          <button className="btn" onClick={() => setEdit(blank())}>+ Novo caso</button>
+        </>} />
       <div className="toolbar">
         <Input placeholder="Pesquisar nº, tribunal, juiz ou cliente…" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input" style={{ maxWidth: 170 }} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Todos os estados</option>{CASE_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
@@ -50,6 +55,7 @@ export default function Cases() {
           </table></div>)}
       </Card>
       {view && <CaseDetail c={view} onClose={() => setViewId(null)} onEdit={() => { setEdit(view); setViewId(null); }} />}
+      {importOpen && <CaseImport onClose={() => setImportOpen(false)} />}
       {edit && <CaseForm initial={edit} lawyers={lawyers} onClose={() => setEdit(null)} />}
     </>
   );
