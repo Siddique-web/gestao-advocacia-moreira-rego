@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ACTIVE_STATUSES, CLIENT_TYPES, PROVINCES, formatMZN, formatNUIT, formatDate, invoiceStatus, isValidEmail,
   isValidNUIT, isValidPhoneMZ, normalize, onlyDigits, useDb, usePermission, useStore, type Client,
@@ -109,7 +110,7 @@ function ClientDetail({ client, onClose, onEdit, canEdit }: { client: Client; on
     <Modal title={client.name} onClose={onClose} wide>
       <div className="row gap between wrap" style={{ marginBottom: 12 }}>
         <div className="muted">NUIT {formatNUIT(client.nuit)} · {client.type === 'singular' ? 'Pessoa singular' : 'Pessoa coletiva'} · {client.phone} · {client.email}</div>
-        {canEdit && <button className="btn small" onClick={onEdit}>Editar</button>}
+        <div className="row gap wrap"><Link className="btn small" to={`/relatorio/${client.id}`}>Extrair relatório</Link>{canEdit && <button className="btn ghost small" onClick={onEdit}>Editar</button>}</div>
       </div>
       {client.notes && <p>{client.notes}</p>}
       <h3 style={{ margin: '14px 0 6px' }}>Processos ({cases.length})</h3>

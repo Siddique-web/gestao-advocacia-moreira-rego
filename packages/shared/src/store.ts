@@ -106,6 +106,11 @@ export class AppStore {
   /** Marca fatura como paga e regista a receita correspondente. */
   async markInvoicePaid(invoice: Invoice) {
     this.assert('finance', 'update');
+    if (invoice.status === 'Pago') return;
+    if (this.state.data.transactions.some((t) => t.invoiceId === invoice.id)) {
+      await this.save('invoices', { id: invoice.id, status: 'Pago', paidAt: invoice.paidAt ?? todayISO() });
+      return;
+    }
     const c = invoice.caseId ? this.state.data.cases.find((x) => x.id === invoice.caseId) : undefined;
     await this.save('invoices', { id: invoice.id, status: 'Pago', paidAt: todayISO() });
     await this.save('transactions', {

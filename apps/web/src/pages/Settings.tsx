@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from 'react';
-import { ROLE_LABEL, isValidPhoneMZ, useSession, useStore } from '@adv/shared';
+import { ALERT_DAY_CHOICES, ROLE_LABEL, isValidPhoneMZ, useSession, useStore } from '@adv/shared';
 import { Card, Field, Input, PageHeader, useAsync } from '../components/ui';
 import { provider } from '../provider';
+import { readAlertPrefs, writeAlertPrefs } from '../alertPrefs';
 
 export default function Settings() {
   const me = useSession()!; const store = useStore();
   const [name, setName] = useState(me.name); const [phone, setPhone] = useState(me.phone ?? ''); const [pid, setPid] = useState(me.professionalId ?? '');
   const [avatar, setAvatar] = useState(me.avatarUrl); const [msg, setMsg] = useState('');
   const { busy, error, run, setError } = useAsync();
+  const [prefs, setPrefs] = useState(readAlertPrefs);
 
   function pick(f?: File) {
     if (!f) return;
@@ -36,6 +38,19 @@ export default function Settings() {
           {error && <div className="alert">{error}</div>}{msg && <div className="span2 live">{msg}</div>}
           <div className="form-actions"><button className="btn" disabled={busy}>Guardar perfil</button></div>
         </form>
+      </Card>
+      <Card title="Alertas de prazos e multas">
+        <p className="muted">O aviso toca e aparece nas notificações quando faltarem os dias escolhidos. No telemóvel, depois do início de sessão, o aviso soa mesmo com a aplicação fechada.</p>
+        <div className="form" style={{ marginTop: 12 }}>
+          <Field label="Avisar quando faltarem">
+            <select className="input" value={prefs.days} onChange={(e) => { const next = { ...prefs, days: Number(e.target.value) }; setPrefs(next); writeAlertPrefs(next); }}>
+              {ALERT_DAY_CHOICES.map((n) => <option key={n} value={n}>{n} {n === 1 ? 'dia' : 'dias'}</option>)}
+            </select>
+          </Field>
+          <Field label="Som do alerta">
+            <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={prefs.sound} onChange={(e) => { const next = { ...prefs, sound: e.target.checked }; setPrefs(next); writeAlertPrefs(next); }} />Tocar um sinal quando houver prazo, custo ou dívida na janela</label>
+          </Field>
+        </div>
       </Card>
       <Card title="Sessão e dados">
         <p className="muted">Papel <b>{ROLE_LABEL[me.role]}</b> — o acesso a cada módulo é controlado por RBAC (interface) e Row Level Security (base de dados). Fuso horário: Africa/Maputo (UTC+2). Moeda: MZN.</p>

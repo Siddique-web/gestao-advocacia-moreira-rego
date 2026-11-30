@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  AREAS, CASE_STATUSES, formatDate, formatMZN, normalize, parseMZN, todayISO, useDb, usePermission, useStore,
+  AREAS, CASE_STATUSES, PARTY_LABEL, formatDate, formatMZN, normalize, parseMZN, todayISO, useDb, usePermission, useStore,
   type Case,
 } from '@adv/shared';
 import { Badge, Card, Empty, Field, Input, Modal, PageHeader, caseTone, useAsync, useDraft } from '../components/ui';
@@ -65,6 +66,7 @@ function CaseForm({ initial, lawyers, onClose }: { initial: Partial<Case>; lawye
     if (!d.number?.trim()) x.number = 'Obrigatório';
     if (!d.court?.trim()) x.court = 'Obrigatório';
     if (!d.clientId) x.clientId = 'Selecione o cliente';
+    if (!d.lawyerIds?.length) x.lawyerIds = 'Escolha o advogado responsável. O processo precisa das duas partes.';
     setErrs(x); if (Object.keys(x).length) return;
     void run(async () => { await store.save('cases', { ...d, value: parseMZN(valueTxt) }); onClose(); });
   }
@@ -79,10 +81,12 @@ function CaseForm({ initial, lawyers, onClose }: { initial: Partial<Case>; lawye
         <Field label="Cliente" error={errs.clientId}><select className="input" value={d.clientId ?? ''} onChange={(e) => set('clientId', e.target.value)}><option value="">Selecione…</option>{db.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
         <Field label="Valor da causa (MZN)"><Input inputMode="decimal" value={valueTxt} onChange={(e) => setValueTxt(e.target.value)} /></Field>
         <Field label="Data de abertura"><Input type="date" value={d.openedAt ?? ''} onChange={(e) => set('openedAt', e.target.value)} /></Field>
-        <Field label="Advogado(s) responsável(is)" span>
+        <Field label="Advogado responsável" error={errs.lawyerIds} span>
           <div className="row gap wrap">{lawyers.map((l) => (
             <label key={l.id} className="row" style={{ gap: 6 }}><input type="checkbox" checked={!!d.lawyerIds?.includes(l.id)} onChange={() => toggle(l.id)} />{l.name}</label>))}</div>
         </Field>
+        <Field label="O que cabe ao cliente" span><textarea className="input" value={d.clientDuty ?? ''} onChange={(e) => set('clientDuty', e.target.value)} placeholder="Documentos, pagamentos ou confirmações do cliente" /></Field>
+        <Field label="O que cabe ao advogado" span><textarea className="input" value={d.lawyerDuty ?? ''} onChange={(e) => set('lawyerDuty', e.target.value)} placeholder="Peças e pronúncias que o advogado tem de apresentar a tempo" /></Field>
         <Field label="Descrição" span><textarea className="input" value={d.description ?? ''} onChange={(e) => set('description', e.target.value)} /></Field>
         {error && <div className="alert">{error}</div>}
         <div className="form-actions">
@@ -107,11 +111,22 @@ function CaseDetail({ c, onClose, onEdit }: { c: Case; onClose: () => void; onEd
     <Modal title={`Processo ${c.number}`} onClose={onClose} wide>
       <div className="row gap between wrap">
         <div><Badge tone={caseTone(c.status)}>{c.status}</Badge> <Badge tone="purple">{c.area}</Badge></div>
-        {can('cases', 'update') && <button className="btn small" onClick={onEdit}>Editar</button>}
+        <div className="row gap wrap">{client && <Link className="btn ghost small" to={`/relatorio/${client.id}`}>Relatório do cliente</Link>}{can('cases', 'update') && <button className="btn small" onClick={onEdit}>Editar</button>}</div>
       </div>
       <p><strong>{client?.name}</strong><br /><span className="muted">{c.court}{c.judge ? ` · ${c.judge}` : ''}</span></p>
       <p>Valor da causa: <strong>{formatMZN(c.value)}</strong> · Aberto em {formatDate(c.openedAt)}</p>
       {c.description && <p>{c.description}</p>}
+      <div className="grid g2">
+        <Card title="Cabe ao cliente"><p>{c.clientDuty || 'Ainda não foi descrito o que o cliente tem de cumprir.'}</p></Card>
+        <Card title="Cabe ao advogado"><p>{c.lawyerDuty || 'Ainda não foi descrito o que o advogado tem de se pronunciar.'}</p></Card>
+      </div>
+      <h3 style={{ margin: '16px 0 10px' }}>Prazos, pronúncias e custos</h3>
+      {db.events.filter((e) => e.caseId === c.id && e.type !== 'Reunião').length === 0 ? <p className="muted">Sem prazos ligados a este processo. Crie-os no calendário, com os dias de alerta.</p> : db.events.filter((e) => e.caseId === c.id && e.type !== 'Reunião').map((e) => (
+        <div className="list-item" key={e.id}>
+          <div><strong>{e.title}</strong><div className="muted">{e.type} · {formatDate(e.startAt)}{e.party ? ` · ${PARTY_LABEL[e.party]}` : ''}{e.alertDays ? ` · alerta a ${e.alertDays} dias` : ''}{e.amount ? ` · ${formatMZN(e.amount)}` : ''}</div></div>
+          <Badge tone={e.done ? 'green' : 'red'}>{e.done ? 'Cumprido' : 'Por cumprir'}</Badge>
+        </div>
+      ))}
       <p className="muted">Tarefas associadas: {tasks.length} ({tasks.filter((t) => t.status !== 'Concluído').length} em aberto)</p>
       <h3 style={{ margin: '16px 0 10px' }}>Linha do tempo / andamentos</h3>
       {can('cases', 'create') && (

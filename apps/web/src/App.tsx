@@ -13,6 +13,7 @@ import Finance from './pages/Finance';
 import Team from './pages/Team';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
+import ClientReport from './pages/ClientReport';
 
 function Guard({ res, children }: { res: Resource; children: ReactElement }) {
   const can = usePermission();
@@ -47,6 +48,7 @@ export default function App() {
         <Route path="equipa" element={<Guard res="team"><Team /></Guard>} />
         <Route path="relatorios" element={<Guard res="reports"><Reports /></Guard>} />
         <Route path="configuracoes" element={<Settings />} />
+        <Route path="relatorio/:clientId" element={<Guard res="clients"><ClientReport /></Guard>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

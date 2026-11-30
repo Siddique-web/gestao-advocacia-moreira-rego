@@ -29,12 +29,12 @@ export function buildSeed(): Database {
   ];
 
   const cases: Database['cases'] = [
-    { ...b('p1'), number: '124/2026-C', court: 'Tribunal Judicial da Cidade de Maputo — 3.ª Secção Cível', judge: 'Dr. Estêvão Macamo', area: 'Cível', value: 4500000, clientId: 'c1', lawyerIds: ['m2'], status: 'Em Andamento', description: 'Ação de cumprimento contratual — empreitada de obra.', openedAt: d(-120) },
+    { ...b('p1'), number: '124/2026-C', court: 'Tribunal Judicial da Cidade de Maputo — 3.ª Secção Cível', judge: 'Dr. Estêvão Macamo', area: 'Cível', value: 4500000, clientId: 'c1', lawyerIds: ['m2'], status: 'Em Andamento', description: 'Ação de cumprimento contratual — empreitada de obra.', clientDuty: 'Entregar os autos de medição e o comprovativo do último pagamento à empreiteira.', lawyerDuty: 'Apresentar a réplica à contestação dentro do prazo do tribunal.', openedAt: d(-120) },
     { ...b('p2'), number: '31/2026-L', court: 'Tribunal do Trabalho da Beira', judge: 'Dra. Graça Nhantumbo', area: 'Laboral', value: 850000, clientId: 'c2', lawyerIds: ['m3'], status: 'Aberto', description: 'Impugnação de despedimento por justa causa.', openedAt: d(-45) },
     { ...b('p3'), number: '77/2025-F', court: 'Tribunal Judicial do Distrito de Xai-Xai', judge: 'Dr. Armando Cossa', area: 'Família', value: 0, clientId: 'c3', lawyerIds: ['m3', 'm4'], status: 'Em Andamento', description: 'Partilha de bens e regulação do poder paternal.', openedAt: d(-200) },
     { ...b('p4'), number: '12/2026-CS', court: 'Tribunal Judicial da Província de Sofala — Secção Comercial', area: 'Comercial/Societário', value: 12800000, clientId: 'c2', lawyerIds: ['m1', 'm2'], status: 'Em Andamento', description: 'Dissolução e liquidação de sociedade comercial.', openedAt: d(-90) },
     { ...b('p5'), number: '208/2026-FT', court: 'Tribunal Fiscal da Cidade de Maputo', judge: 'Dr. Ismael Zandamela', area: 'Fiscal/Tributário', value: 2300000, clientId: 'c5', lawyerIds: ['m1'], status: 'Suspenso', description: 'Impugnação de liquidação adicional de IVA.', openedAt: d(-150) },
-    { ...b('p6'), number: '09/2026-A', court: 'Tribunal Administrativo — 1.ª Secção', area: 'Administrativo', value: 1100000, clientId: 'c1', lawyerIds: ['m2'], status: 'Aberto', description: 'Recurso contencioso de anulação de ato de licenciamento.', openedAt: d(-20) },
+    { ...b('p6'), number: '09/2026-A', court: 'Tribunal Administrativo — 1.ª Secção', area: 'Administrativo', value: 1100000, clientId: 'c1', lawyerIds: ['m2'], status: 'Aberto', description: 'Recurso contencioso de anulação de ato de licenciamento.', clientDuty: 'Confirmar se pretende manter o pedido de suspensão da eficácia do ato.', lawyerDuty: 'Pronunciar-se sobre a notificação do tribunal antes de correr multa.', openedAt: d(-20) },
     { ...b('p7'), number: '301/2024-CR', court: 'Tribunal Judicial da Cidade da Matola — 2.ª Secção Criminal', judge: 'Dr. Salomão Bila', area: 'Criminal', value: 0, clientId: 'c6', lawyerIds: ['m3'], status: 'Encerrado', description: 'Defesa em processo de querela — absolvição.', openedAt: d(-400) },
   ];
 
@@ -60,11 +60,11 @@ export function buildSeed(): Database {
 
   const events: Database['events'] = [
     { ...b('v1'), title: 'Audiência de discussão e julgamento — 31/2026-L', type: 'Audiência', startAt: at(3, '09:00'), priority: 'Urgente', caseId: 'p2', clientId: 'c2', assigneeId: 'm3', done: false, location: 'Tribunal do Trabalho da Beira' },
-    { ...b('v2'), title: 'Prazo: réplica (124/2026-C)', type: 'Prazo', startAt: at(2, '15:30'), priority: 'Urgente', caseId: 'p1', clientId: 'c1', assigneeId: 'm2', done: false },
-    { ...b('v3'), title: 'Prazo: resposta ao recurso (09/2026-A)', type: 'Prazo', startAt: at(-1, '12:00'), priority: 'Alta', caseId: 'p6', clientId: 'c1', assigneeId: 'm2', done: false, notes: 'Pedir prorrogação se necessário.' },
+    { ...b('v2'), title: 'Prazo: réplica (124/2026-C)', type: 'Pronúncia', startAt: at(2, '15:30'), priority: 'Urgente', caseId: 'p1', clientId: 'c1', assigneeId: 'm2', done: false, alertDays: 5, party: 'advogado', notes: 'Resposta à contestação. Sem peça a tempo, o tribunal pode aplicar multa.' },
+    { ...b('v3'), title: 'Prazo: resposta ao recurso (09/2026-A)', type: 'Pronúncia', startAt: at(-1, '12:00'), priority: 'Alta', caseId: 'p6', clientId: 'c1', assigneeId: 'm2', done: false, alertDays: 5, party: 'ambos', notes: 'Notificação do tribunal por responder. Risco de multa por atraso.' },
     { ...b('v4'), title: 'Reunião com sócios da Agro Zambeze', type: 'Reunião', startAt: at(1, '10:00'), priority: 'Média', caseId: 'p4', clientId: 'c2', assigneeId: 'm1', done: false, location: 'Escritório — Sala 2' },
     { ...b('v5'), title: 'Audiência preliminar — 77/2025-F', type: 'Audiência', startAt: at(8, '08:30'), priority: 'Alta', caseId: 'p3', clientId: 'c3', assigneeId: 'm3', done: false, location: 'Tribunal Judicial de Xai-Xai' },
-    { ...b('v6'), title: 'Prazo: pagamento de preparos (208/2026-FT)', type: 'Prazo', startAt: at(12, '16:00'), priority: 'Média', caseId: 'p5', clientId: 'c5', assigneeId: 'm1', done: false },
+    { ...b('v6'), title: 'Pagamento de preparos (208/2026-FT)', type: 'Custo', startAt: at(6, '16:00'), priority: 'Média', caseId: 'p5', clientId: 'c5', assigneeId: 'm1', done: false, alertDays: 7, party: 'cliente', amount: 45000, notes: 'Preparo que o cliente tem de depositar. O advogado confirma o comprovativo.' },
     { ...b('v7'), title: 'Reunião de equipa semanal', type: 'Reunião', startAt: at(5, '08:00'), priority: 'Baixa', assigneeId: 'm1', done: false },
     { ...b('v8'), title: 'Audiência — 301/2024-CR (sentença)', type: 'Audiência', startAt: at(-20, '09:00'), priority: 'Alta', caseId: 'p7', clientId: 'c6', assigneeId: 'm3', done: true },
   ];

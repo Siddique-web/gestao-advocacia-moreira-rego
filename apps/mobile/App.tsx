@@ -4,7 +4,8 @@ import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { StoreProvider, useAppState, usePermission, useStore } from '@adv/shared';
+import { StoreProvider, alertPlan, useAppState, useDb, usePermission, useStore } from '@adv/shared';
+import { syncPhoneAlerts } from './src/phoneAlerts';
 import { store } from './src/provider';
 import { Loading } from './src/ui';
 import { C } from './src/theme';
@@ -21,9 +22,14 @@ const icon = (g: string) => ({ color }: { color: string }) => <Text style={{ col
 
 function Root() {
   const st = useStore();
+  const db = useDb();
   const { status } = useAppState();
   const can = usePermission();
   useEffect(() => { void st.init(); }, [st]);
+  useEffect(() => {
+    if (status !== 'ready') return;
+    void syncPhoneAlerts(alertPlan(db)).catch(() => undefined);
+  }, [status, db]);
   if (status === 'loading') return <Loading />;
   if (status === 'signedOut') return <Login />;
   return (

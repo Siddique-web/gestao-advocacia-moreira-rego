@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
-  PERIOD_LABEL, dashboardMetrics, formatCompactMZN, formatDate, formatMZN, invoiceStatus, monthlySeries, parseMZN,
+  PERIOD_LABEL, clientDebts, dashboardMetrics, formatCompactMZN, formatDate, formatMZN, invoiceStatus, monthlySeries, parseMZN,
   periodRange, todayISO, addDays, useDb, usePermission, useStore, type Invoice, type PeriodPreset, type Transaction,
 } from '@adv/shared';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -19,6 +19,7 @@ export default function Finance() {
   const writable = can('finance', 'create');
   const range = periodRange(period);
   const txs = db.transactions.filter((t) => t.date >= range.from && t.date <= range.to).sort((a, b) => b.date.localeCompare(a.date));
+  const debts = useMemo(() => clientDebts(db), [db]);
 
   return (
     <>
@@ -28,6 +29,21 @@ export default function Finance() {
           {writable && <button className="btn gold" onClick={() => setTx({ type: 'despesa', date: todayISO(), category: 'Outros' })}>+ Movimento</button>}
           {writable && <button className="btn" onClick={() => setInv({ issueDate: todayISO(), dueDate: addDays(todayISO(), 30), status: 'Pendente de Pagamento' })}>+ Fatura</button>}
         </>} />
+      <Card title="Quem ainda não pagou" actions={<span className="muted">{debts.length === 0 ? 'Nenhuma dívida em aberto' : `${debts.length} cliente(s)`}</span>}>
+        {debts.length === 0 ? <Empty text="Todos os clientes com fatura estão em dia." /> : debts.map((d) => (
+          <div className="list-item debt" key={d.client.id}>
+            <div>
+              <strong>{d.client.name}</strong>
+              <div className="muted">{d.lawyers} · fatura mais antiga vence {formatDate(d.oldestDue)}{d.overdue ? ` · vencido ${formatMZN(d.overdue)}` : ''}</div>
+              <div className="muted">{d.invoices.map((i) => `${i.number} (${invoiceStatus(i)})`).join(' · ')}</div>
+            </div>
+            <div className="row gap wrap">
+              <strong>{formatMZN(d.total)}</strong>
+              {can('finance', 'update') && d.invoices[0] && <button className="btn small" onClick={() => run(() => store.markInvoicePaid(d.invoices[0]))}>Pagar {d.invoices[0].number}</button>}
+            </div>
+          </div>
+        ))}
+      </Card>
       <div className="grid g4" style={{ marginBottom: 16 }}>
         <Stat label="Receita total" value={formatMZN(m.revenue)} tone="green" />
         <Stat label="Despesas totais" value={formatMZN(m.expenses)} tone="amber" />

@@ -1,0 +1,73 @@
+import { Link, useParams } from 'react-router-dom';
+import {
+  PARTY_LABEL, clientDossier, formatDate, formatDateTime, formatMZN, formatNUIT, invoiceStatus, useDb,
+} from '@adv/shared';
+import { Badge, Empty, PageHeader, caseTone, invoiceTone } from '../components/ui';
+
+export default function ClientReport() {
+  const { clientId = '' } = useParams();
+  const db = useDb();
+  const report = clientDossier(db, clientId);
+  if (!report) return <Empty text="Cliente não encontrado." />;
+  const { client, cases, events, invoices, documents, timeline, owedTotal, paidTotal } = report;
+  const lawyer = (ids: string[]) => ids.map((id) => db.members.find((m) => m.id === id)?.name).filter(Boolean).join(', ') || '—';
+
+  return (
+    <article className="report">
+      <PageHeader title={`Relatório · ${client.name}`} subtitle={`Extraído em ${formatDateTime(new Date().toISOString())} · Moreira Rêgo Advogado`}
+        actions={<div className="no-print row gap"><Link className="btn ghost" to="/clientes">Voltar</Link><button className="btn" onClick={() => window.print()}>Imprimir / Guardar PDF</button></div>} />
+      <section className="card">
+        <h3>Identificação</h3>
+        <p>NUIT {formatNUIT(client.nuit)} · {client.type === 'singular' ? 'Pessoa singular' : 'Pessoa coletiva'}</p>
+        <p className="muted">{[client.phone, client.email, client.province, client.city, client.address].filter(Boolean).join(' · ') || 'Sem contactos adicionais'}</p>
+        <div className="grid g2" style={{ marginTop: 12 }}>
+          <div className="stat"><div className="stat-label">Já pago</div><div className="stat-value">{formatMZN(paidTotal)}</div></div>
+          <div className="stat"><div className="stat-label">Ainda em dívida</div><div className="stat-value">{formatMZN(owedTotal)}</div></div>
+        </div>
+      </section>
+      <section className="card">
+        <h3>Processos ({cases.length})</h3>
+        {cases.length === 0 ? <Empty text="Sem processos." /> : cases.map((c) => (
+          <div className="list-item" key={c.id}>
+            <div>
+              <strong>{c.number}</strong> <Badge tone={caseTone(c.status)}>{c.status}</Badge>
+              <div className="muted">{c.court} · {c.area} · aberto em {formatDate(c.openedAt)} · valor {formatMZN(c.value)}</div>
+              <div className="muted">Advogado: {lawyer(c.lawyerIds)}</div>
+              {c.clientDuty && <div>Cliente: {c.clientDuty}</div>}
+              {c.lawyerDuty && <div>Advogado: {c.lawyerDuty}</div>}
+            </div>
+          </div>
+        ))}
+      </section>
+      <section className="card">
+        <h3>Prazos, pronúncias e custos</h3>
+        {events.length === 0 ? <Empty text="Sem datas programadas." /> : events.map((e) => (
+          <div className="list-item" key={e.id}>
+            <div>
+              <strong>{e.title}</strong>
+              <div className="muted">{e.type} · {formatDate(e.startAt)}{e.party ? ` · ${PARTY_LABEL[e.party]}` : ''}{e.alertDays ? ` · alerta a ${e.alertDays} dias` : ''}{e.amount ? ` · ${formatMZN(e.amount)}` : ''}</div>
+            </div>
+            <Badge tone={e.done ? 'green' : 'red'}>{e.done ? 'Cumprido' : 'Por cumprir'}</Badge>
+          </div>
+        ))}
+      </section>
+      <section className="card">
+        <h3>Faturas</h3>
+        {invoices.length === 0 ? <Empty text="Sem faturas." /> : invoices.map((i) => {
+          const st = invoiceStatus(i);
+          return <div className="list-item" key={i.id}><div><strong>{i.number}</strong><div className="muted">{formatMZN(i.amount)} · emitida {formatDate(i.issueDate)} · vence {formatDate(i.dueDate)}{i.paidAt ? ` · paga em ${formatDate(i.paidAt)}` : ''}</div></div><Badge tone={invoiceTone(st)}>{st}</Badge></div>;
+        })}
+      </section>
+      <section className="card">
+        <h3>Andamentos</h3>
+        {timeline.length === 0 ? <Empty text="Sem andamentos." /> : timeline.map((e) => (
+          <div className="list-item" key={e.id}><div><strong>{e.title}</strong><div className="muted">{formatDate(e.date)} · {cases.find((c) => c.id === e.caseId)?.number}{e.description ? ` · ${e.description}` : ''}</div></div></div>
+        ))}
+      </section>
+      <section className="card">
+        <h3>Documentos ({documents.length})</h3>
+        {documents.length === 0 ? <Empty text="Sem documentos." /> : documents.map((d) => <div className="list-item" key={d.id}><span>{d.name}</span><Badge>{d.category}</Badge></div>)}
+      </section>
+    </article>
+  );
+}

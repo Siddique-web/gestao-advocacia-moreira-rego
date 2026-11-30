@@ -15,7 +15,9 @@
     "ios": { "supportsTablet": true, "bundleIdentifier": "mz.advocacia.gestao" },
     "android": {
       "package": "mz.advocacia.gestao",
+      "permissions": ["POST_NOTIFICATIONS", "VIBRATE", "RECEIVE_BOOT_COMPLETED"],
       "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#ffffff" }
-    }
+    },
+    "plugins": ["expo-notifications"]
   }
 }

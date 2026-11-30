@@ -24,7 +24,7 @@ export type TaskStatus = (typeof TASK_STATUSES)[number];
 export const PRIORITIES = ['Baixa', 'Média', 'Alta', 'Urgente'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
-export const EVENT_TYPES = ['Audiência', 'Prazo', 'Reunião'] as const;
+export const EVENT_TYPES = ['Pronúncia', 'Prazo', 'Custo', 'Audiência', 'Reunião'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 export const DOC_CATEGORIES = ['Contratos', 'Petições', 'Procurações', 'Pareceres', 'Comprovativos', 'Outros'] as const;
@@ -35,6 +35,14 @@ export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 
 export const TX_TYPES = ['receita', 'despesa'] as const;
 export type TxType = (typeof TX_TYPES)[number];
+
+export const PARTIES = ['advogado', 'cliente', 'ambos'] as const;
+export type Party = (typeof PARTIES)[number];
+export const PARTY_LABEL: Record<Party, string> = {
+  advogado: 'Advogado responsável',
+  cliente: 'Cliente',
+  ambos: 'Cliente e advogado',
+};
 
 export const PROVINCES = [
   'Maputo Cidade', 'Maputo Província', 'Gaza', 'Inhambane', 'Sofala', 'Manica',
@@ -84,6 +92,10 @@ export interface Case extends Base {
   lawyerIds: string[];
   status: CaseStatus;
   description?: string;
+  /** O que o cliente tem de entregar, pagar ou confirmar. */
+  clientDuty?: string;
+  /** O que o advogado responsável tem de preparar ou apresentar. */
+  lawyerDuty?: string;
   openedAt: string; // YYYY-MM-DD
 }
 
@@ -118,6 +130,12 @@ export interface CalendarEvent extends Base {
   done: boolean;
   location?: string;
   notes?: string;
+  /** Quantos dias antes o alerta toca. Se vazio, usa a preferência do utilizador (5 por omissão). */
+  alertDays?: number;
+  /** Quem tem de agir para o prazo ser cumprido. */
+  party?: Party;
+  /** Valor do custo ou preparo, quando o tipo é Custo. */
+  amount?: number;
 }
 
 export interface DocumentItem extends Base {

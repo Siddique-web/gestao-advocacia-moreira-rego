@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
-  EVENT_TYPES, MONTHS_PT, PRIORITIES, daysUntil, formatTime, fromLocalInput, maputoDate, todayISO, toLocalInput,
+  ALERT_DAY_CHOICES, EVENT_TYPES, PARTIES, PARTY_LABEL, PRIORITIES, daysUntil, formatTime, fromLocalInput, maputoDate, todayISO, toLocalInput,
   urgencyOf, URGENCY_LABEL, useDb, usePermission, useStore, formatDate, type CalendarEvent,
 } from '@adv/shared';
 import { Badge, Card, Empty, Field, Input, Modal, PageHeader, priorityTone, urgencyTone, useAsync, useDraft } from '../components/ui';
@@ -32,7 +32,7 @@ export default function CalendarPage() {
   return (
     <>
       <PageHeader title="Calendário e prazos" subtitle="Audiências, prazos e reuniões"
-        actions={can('calendar', 'create') && <button className="btn" onClick={() => setEdit({ type: 'Prazo', priority: 'Alta', startAt: fromLocalInput(`${sel}T09:00`), done: false, assigneeId: store.getState().session?.id })}>+ Novo evento</button>} />
+        actions={can('calendar', 'create') && <button className="btn" onClick={() => setEdit({ type: 'Pronúncia', priority: 'Alta', startAt: fromLocalInput(`${sel}T09:00`), done: false, alertDays: 5, party: 'advogado', assigneeId: store.getState().session?.id })}>+ Novo evento</button>} />
       <div className="cal-layout">
         <Card>
           <div className="cal-nav">
@@ -43,7 +43,9 @@ export default function CalendarPage() {
             </div>
             <strong>{MONTHS_LONG[m - 1]} {y}</strong>
             <div className="cal-legend">
+              <span className="dot Pronúncia">Pronúncia</span>
               <span className="dot Prazo">Prazo</span>
+              <span className="dot Custo">Custo</span>
               <span className="dot Audiência">Audiência</span>
               <span className="dot">Reunião</span>
             </div>
@@ -103,6 +105,9 @@ function EventForm({ initial, onClose }: { initial: Partial<CalendarEvent>; onCl
         <Field label="Título" error={e1} span><Input value={d.title ?? ''} onChange={(e) => set('title', e.target.value)} /></Field>
         <Field label="Tipo"><select className="input" value={d.type} onChange={(e) => set('type', e.target.value as CalendarEvent['type'])}>{EVENT_TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
         <Field label="Prioridade"><select className="input" value={d.priority} onChange={(e) => set('priority', e.target.value as CalendarEvent['priority'])}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select></Field>
+        <Field label="Quem tem de cumprir"><select className="input" value={d.party ?? 'advogado'} onChange={(e) => set('party', e.target.value as CalendarEvent['party'])}>{PARTIES.map((p) => <option key={p} value={p}>{PARTY_LABEL[p]}</option>)}</select></Field>
+        <Field label="Alertar faltando (dias)"><select className="input" value={d.alertDays ?? 5} onChange={(e) => set('alertDays', Number(e.target.value))}>{ALERT_DAY_CHOICES.map((n) => <option key={n} value={n}>{n} {n === 1 ? 'dia' : 'dias'}</option>)}</select></Field>
+        {d.type === 'Custo' && <Field label="Valor a cumprir (MZN)" span><Input inputMode="decimal" value={d.amount != null ? String(d.amount) : ''} onChange={(e) => set('amount', e.target.value ? Number(e.target.value.replace(',', '.')) : undefined)} /></Field>}
         <Field label="Data e hora (Maputo)"><Input type="datetime-local" value={toLocalInput(d.startAt)} onChange={(e) => e.target.value && set('startAt', fromLocalInput(e.target.value))} /></Field>
         <Field label="Local"><Input value={d.location ?? ''} onChange={(e) => set('location', e.target.value)} /></Field>
         <Field label="Processo"><select className="input" value={d.caseId ?? ''} onChange={(e) => set('caseId', e.target.value || undefined)}><option value="">—</option>{db.cases.map((c) => <option key={c.id} value={c.id}>{c.number}</option>)}</select></Field>

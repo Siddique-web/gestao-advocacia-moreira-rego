@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ROLE_LABEL, normalize, useAppState, useDb, usePermission, useStore, type Resource } from '@adv/shared';
 import { provider } from '../provider';
+import Alerts from './Alerts';
 
 const NAV: { to: string; label: string; res: Resource; icon: string }[] = [
   { to: '/', label: 'Painel', res: 'dashboard', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
@@ -160,6 +161,7 @@ export default function Layout() {
               )}
             </div>
           )}
+          <Alerts />
           <div className="top-user">
             <div className="avatar">{session?.avatarUrl ? <img src={session.avatarUrl} alt="" /> : session?.name.charAt(0)}</div>
             <div>{session?.name.split(' ')[0]}<small>{session && ROLE_LABEL[session.role]}</small></div>

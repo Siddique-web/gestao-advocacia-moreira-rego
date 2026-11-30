@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Text } from 'react-native';
-import { dashboardMetrics, formatDate, formatMZN, invoiceStatus, periodRange, useDb, usePermission, useStore } from '@adv/shared';
+import { clientDebts, dashboardMetrics, formatDate, formatMZN, invoiceStatus, periodRange, useDb, usePermission, useStore } from '@adv/shared';
 import { Badge, Btn, Card, Row, Screen, Segmented, Stat, s, tone, useAsync } from '../ui';
 import { View } from 'react-native';
 import { C } from '../theme';
@@ -17,6 +17,14 @@ export default function Finance() {
         <Stat label="Receita total" value={formatMZN(m.revenue)} color={C.green} /><Stat label="Despesas totais" value={formatMZN(m.expenses)} color={C.gold} />
         <Stat label="Saldo líquido" value={formatMZN(m.net)} color={m.net >= 0 ? C.green : C.red} /><Stat label="A receber" value={formatMZN(m.pending)} hint={m.overdueInvoices ? `${m.overdueInvoices} vencida(s)` : undefined} />
       </View>
+      <Card title="Quem ainda não pagou">
+        {clientDebts(db).length === 0 ? <Text style={s.muted}>Nenhum cliente em dívida.</Text> : clientDebts(db).map((d) => (
+          <View key={d.client.id} style={s.item}>
+            <Text style={{ fontWeight: '700', color: C.text }}>{d.client.name}</Text>
+            <Text style={s.muted}>{d.lawyers} · {formatMZN(d.total)}{d.overdue ? ` · vencido ${formatMZN(d.overdue)}` : ''}</Text>
+          </View>
+        ))}
+      </Card>
       <Segmented options={['Faturas', 'Movimentos'] as const} value={tab} onChange={setTab} />
       {error ? <Text style={s.err}>{error}</Text> : null}
       {tab === 'Faturas' ? db.invoices.slice().sort((a, b) => b.issueDate.localeCompare(a.issueDate)).map((i) => { const st = invoiceStatus(i); return (
