@@ -58,16 +58,16 @@ export default function Finance() {
       {error && <div className="alert" style={{ marginBottom: 10 }}>{error}</div>}
       <Card>
         {tab === 'faturas' ? (db.invoices.length === 0 ? <Empty text="Sem faturas." /> : (
-          <div className="table-wrap"><table>
+          <div className="table-wrap"><table className="cards">
             <thead><tr><th>Nº</th><th>Cliente</th><th>Processo</th><th>Valor</th><th>Emissão</th><th>Vencimento</th><th>Estado</th><th /></tr></thead>
             <tbody>{[...db.invoices].sort((a, b) => b.issueDate.localeCompare(a.issueDate)).map((i) => { const s = invoiceStatus(i); return (
-              <tr key={i.id}><td><strong>{i.number}</strong></td><td>{client(i.clientId)}</td><td>{db.cases.find((c) => c.id === i.caseId)?.number ?? '—'}</td><td>{formatMZN(i.amount)}</td><td>{formatDate(i.issueDate)}</td><td>{formatDate(i.dueDate)}</td><td><Badge tone={invoiceTone(s)}>{s}</Badge></td>
-                <td className="row gap">{s !== 'Pago' && can('finance', 'update') && <button className="btn small" onClick={() => run(() => store.markInvoicePaid(i))}>Marcar paga</button>}
+              <tr key={i.id}><td data-label="Nº"><strong>{i.number}</strong></td><td data-label="Cliente">{client(i.clientId)}</td><td data-label="Processo">{db.cases.find((c) => c.id === i.caseId)?.number ?? '—'}</td><td data-label="Valor">{formatMZN(i.amount)}</td><td data-label="Emissão">{formatDate(i.issueDate)}</td><td data-label="Vencimento">{formatDate(i.dueDate)}</td><td data-label="Estado"><Badge tone={invoiceTone(s)}>{s}</Badge></td>
+                <td data-label="Ações" className="row gap">{s !== 'Pago' && can('finance', 'update') && <button className="btn small" onClick={() => run(() => store.markInvoicePaid(i))}>Marcar paga</button>}
                   {can('finance', 'update') && s !== 'Pago' && <button className="btn ghost small" onClick={() => setInv(i)}>Editar</button>}</td></tr>); })}</tbody>
           </table></div>)) : (txs.length === 0 ? <Empty text="Sem movimentos no período." /> : (
-          <div className="table-wrap"><table>
+          <div className="table-wrap"><table className="cards">
             <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Tipo</th><th>Valor</th></tr></thead>
-            <tbody>{txs.map((t) => (<tr key={t.id}><td>{formatDate(t.date)}</td><td>{t.description}</td><td>{t.category}</td><td><Badge tone={t.type === 'receita' ? 'green' : 'amber'}>{t.type === 'receita' ? 'Entrada' : 'Saída'}</Badge></td><td style={{ color: t.type === 'receita' ? 'var(--green)' : 'var(--red)' }}>{t.type === 'receita' ? '+' : '-'}{formatMZN(t.amount)}</td></tr>))}</tbody>
+            <tbody>{txs.map((t) => (<tr key={t.id}><td data-label="Data">{formatDate(t.date)}</td><td data-label="Descrição">{t.description}</td><td data-label="Categoria">{t.category}</td><td data-label="Tipo"><Badge tone={t.type === 'receita' ? 'green' : 'amber'}>{t.type === 'receita' ? 'Entrada' : 'Saída'}</Badge></td><td data-label="Valor" style={{ color: t.type === 'receita' ? 'var(--green)' : 'var(--red)' }}>{t.type === 'receita' ? '+' : '-'}{formatMZN(t.amount)}</td></tr>))}</tbody>
           </table></div>))}
       </Card>
       {inv && <InvoiceForm initial={inv} onClose={() => setInv(null)} />}

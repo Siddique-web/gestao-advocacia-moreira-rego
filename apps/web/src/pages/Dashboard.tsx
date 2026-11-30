@@ -177,9 +177,9 @@ export default function Dashboard() {
 
       <Card title="Clientes por província">
         {provinces.length === 0 ? <Empty text="Sem clientes." /> : (
-          <div className="table-wrap"><table>
+          <div className="table-wrap"><table className="cards">
             <thead><tr><th>Província</th><th>Clientes</th></tr></thead>
-            <tbody>{provinces.map((p) => <tr key={p.name}><td>{p.name}</td><td>{p.value}</td></tr>)}</tbody>
+            <tbody>{provinces.map((p) => <tr key={p.name}><td data-label="Província">{p.name}</td><td data-label="Clientes">{p.value}</td></tr>)}</tbody>
           </table></div>
         )}
       </Card>

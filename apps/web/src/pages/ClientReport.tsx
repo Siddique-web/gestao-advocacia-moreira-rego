@@ -3,6 +3,7 @@ import {
   PARTY_LABEL, clientDossier, formatDate, formatDateTime, formatMZN, formatNUIT, invoiceStatus, useDb,
 } from '@adv/shared';
 import { Badge, Empty, PageHeader, caseTone, invoiceTone } from '../components/ui';
+import { exportExcel, exportPdf, type DocSection } from '../exportDoc';
 
 export default function ClientReport() {
   const { clientId = '' } = useParams();
@@ -11,11 +12,24 @@ export default function ClientReport() {
   if (!report) return <Empty text="Cliente não encontrado." />;
   const { client, cases, events, invoices, documents, timeline, owedTotal, paidTotal } = report;
   const lawyer = (ids: string[]) => ids.map((id) => db.members.find((m) => m.id === id)?.name).filter(Boolean).join(', ') || '—';
+  const title = `Dossier · ${client.name}`;
+  const sections = (): DocSection[] => [
+    { heading: 'Identificação', rows: [['Campo', 'Valor'], ['Nome', client.name], ['NUIT', formatNUIT(client.nuit)], ['Tipo', client.type === 'singular' ? 'Pessoa singular' : 'Pessoa coletiva'], ['Telefone', client.phone ?? ''], ['E-mail', client.email ?? ''], ['Província', client.province ?? ''], ['Cidade', client.city ?? ''], ['Morada', client.address ?? ''], ['Já pago (MZN)', paidTotal], ['Em dívida (MZN)', owedTotal]] },
+    { heading: 'Processos', rows: [['Número', 'Estado', 'Tribunal', 'Área', 'Aberto', 'Valor (MZN)', 'Advogado', 'Dever do cliente', 'Dever do advogado'], ...cases.map((c) => [c.number, c.status, c.court, c.area, formatDate(c.openedAt), c.value, lawyer(c.lawyerIds), c.clientDuty ?? '', c.lawyerDuty ?? ''])] },
+    { heading: 'Prazos, pronúncias e custos', rows: [['Título', 'Tipo', 'Data', 'Quem cumpre', 'Alerta (dias)', 'Valor (MZN)', 'Estado', 'Notas'], ...events.map((e) => [e.title, e.type, formatDate(e.startAt), e.party ? PARTY_LABEL[e.party] : '', e.alertDays ?? '', e.amount ?? '', e.done ? 'Cumprido' : 'Por cumprir', e.notes ?? ''])] },
+    { heading: 'Faturas', rows: [['Número', 'Valor (MZN)', 'Emissão', 'Vencimento', 'Estado', 'Paga em'], ...invoices.map((i) => [i.number, i.amount, formatDate(i.issueDate), formatDate(i.dueDate), invoiceStatus(i), i.paidAt ? formatDate(i.paidAt) : ''])] },
+    { heading: 'Andamentos', rows: [['Data', 'Processo', 'Título', 'Descrição'], ...timeline.map((e) => [formatDate(e.date), cases.find((c) => c.id === e.caseId)?.number ?? '', e.title, e.description ?? ''])] },
+    { heading: 'Documentos', rows: [['Nome', 'Categoria'], ...documents.map((d) => [d.name, d.category])] },
+  ];
 
   return (
     <article className="report">
       <PageHeader title={`Relatório · ${client.name}`} subtitle={`Extraído em ${formatDateTime(new Date().toISOString())} · Moreira Rêgo Advogado`}
-        actions={<div className="no-print row gap"><Link className="btn ghost" to="/clientes">Voltar</Link><button className="btn" onClick={() => window.print()}>Imprimir / Guardar PDF</button></div>} />
+        actions={<div className="no-print row gap"><Link className="btn ghost" to="/clientes">Voltar</Link><button className="btn ghost" onClick={() => exportPdf(title, sections())}>PDF</button><button className="btn" onClick={() => exportExcel(`dossier-${client.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.xls`, title, sections())}>Excel</button></div>} />
+      <header className="letterhead">
+        <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Moreira Rêgo" />
+        <div><strong>Moreira Rêgo Advogado</strong><div className="muted">Maputo, Moçambique · {client.name}</div></div>
+      </header>
       <section className="card">
         <h3>Identificação</h3>
         <p>NUIT {formatNUIT(client.nuit)} · {client.type === 'singular' ? 'Pessoa singular' : 'Pessoa coletiva'}</p>

@@ -1,6 +1,6 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  ALERT_DAY_CHOICES, EVENT_TYPES, PARTIES, PARTY_LABEL, PRIORITIES, daysUntil, formatTime, fromLocalInput, maputoDate, todayISO, toLocalInput,
+  ALERT_DAY_CHOICES, EVENT_TYPES, PARTIES, PARTY_LABEL, PRIORITIES, daysUntil, formatMZN, formatTime, fromLocalInput, maputoDate, todayISO, toLocalInput,
   urgencyOf, URGENCY_LABEL, useDb, usePermission, useStore, formatDate, type CalendarEvent,
 } from '@adv/shared';
 import { Badge, Card, Empty, Field, Input, Modal, PageHeader, priorityTone, urgencyTone, useAsync, useDraft } from '../components/ui';
@@ -18,6 +18,11 @@ export default function CalendarPage() {
   const db = useDb(); const store = useStore(); const can = usePermission();
   const [cursor, setCursor] = useState(todayISO().slice(0, 7));
   const [sel, setSel] = useState(todayISO());
+  const sheetRef = useRef<HTMLDivElement>(null);
+  function choose(day: string) {
+    setSel(day);
+    requestAnimationFrame(() => sheetRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+  }
   const [edit, setEdit] = useState<Partial<CalendarEvent> | null>(null);
   const [y, m] = cursor.split('-').map(Number);
   const startDow = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
@@ -39,7 +44,7 @@ export default function CalendarPage() {
             <div className="row gap">
               <button className="btn ghost small" onClick={() => shift(-1)} aria-label="Mês anterior">←</button>
               <button className="btn ghost small" onClick={() => shift(1)} aria-label="Mês seguinte">→</button>
-              <button className="btn ghost small" onClick={() => { const t = todayISO(); setCursor(t.slice(0, 7)); setSel(t); }}>Hoje</button>
+              <button className="btn ghost small" onClick={() => { const t = todayISO(); setCursor(t.slice(0, 7)); choose(t); }}>Hoje</button>
             </div>
             <strong>{MONTHS_LONG[m - 1]} {y}</strong>
             <div className="cal-legend">
@@ -53,19 +58,20 @@ export default function CalendarPage() {
           <div className="cal">
             {WEEKDAYS.map((d, i) => <div key={d} className={'dow' + (i >= 5 ? ' weekend' : '')}>{d}</div>)}
             {cells.map((c, i) => c ? (
-              <div key={c} className={'cell' + (i % 7 >= 5 ? ' weekend' : '') + (c === todayISO() ? ' today' : '') + (c === sel ? ' sel' : '')} onClick={() => setSel(c)}>
+              <div key={c} className={'cell' + (i % 7 >= 5 ? ' weekend' : '') + (c === todayISO() ? ' today' : '') + (c === sel ? ' sel' : '')} onClick={() => choose(c)}>
                 <b>{Number(c.slice(8))}</b>
                 {(byDay[c] ?? []).slice(0, 2).map((e) => <span key={e.id} className={`dot ${e.type}${e.done ? ' done' : ''}`} title={e.title}>{e.title}</span>)}
                 {(byDay[c]?.length ?? 0) > 2 && <span className="more">+{(byDay[c]?.length ?? 0) - 2}</span>}
               </div>) : <div key={i} className="cell off" />)}
           </div>
+          <div className="day-sheet" ref={sheetRef}>
+            <h3>{weekdayLong(sel)} · {formatDate(sel)}</h3>
+            {dayEvents.length === 0 ? <Empty text="Nada programado neste dia." /> : dayEvents.map((e) => <EventRow key={e.id} e={e} onEdit={() => setEdit(e)} onToggle={() => toggleDone(e)} can={can('calendar', 'update')} />)}
+          </div>
         </Card>
         <div className="cal-side">
-          <Card title={`${weekdayLong(sel)} · ${formatDate(sel)}`}>
-            {dayEvents.length === 0 ? <Empty text="Sem eventos neste dia." /> : dayEvents.map((e) => <EventRow key={e.id} e={e} onEdit={() => setEdit(e)} onToggle={() => toggleDone(e)} can={can('calendar', 'update')} />)}
-          </Card>
           <Card title="Próximos e em atraso">
-            {upcoming.length === 0 ? <Empty text="Sem prazos em aberto." /> : upcoming.map((e) => <EventRow key={e.id} e={e} showDate onEdit={() => { setSel(maputoDate(e.startAt)); setCursor(maputoDate(e.startAt).slice(0, 7)); setEdit(e); }} onToggle={() => toggleDone(e)} can={can('calendar', 'update')} />)}
+            {upcoming.length === 0 ? <Empty text="Sem prazos em aberto." /> : upcoming.map((e) => <EventRow key={e.id} e={e} showDate onEdit={() => { const day = maputoDate(e.startAt); setCursor(day.slice(0, 7)); choose(day); setEdit(e); }} onToggle={() => toggleDone(e)} can={can('calendar', 'update')} />)}
           </Card>
         </div>
       </div>
@@ -75,14 +81,25 @@ export default function CalendarPage() {
 }
 
 function EventRow({ e, onEdit, onToggle, can, showDate }: { e: CalendarEvent; onEdit: () => void; onToggle: () => void; can: boolean; showDate?: boolean }) {
+  const db = useDb();
   const days = daysUntil(e.startAt); const u = urgencyOf(days);
+  const proc = db.cases.find((c) => c.id === e.caseId)?.number;
+  const who = db.members.find((m) => m.id === e.assigneeId)?.name;
   return (
     <div className="event-row">
       <div className="event-time">{formatTime(e.startAt)}</div>
       <div className="event-main" onClick={onEdit}>
         <strong style={{ textDecoration: e.done ? 'line-through' : 'none' }}>{e.title}</strong>
-        <div className="muted">{showDate ? formatDate(e.startAt) : ''}{e.location ? `${showDate ? ' · ' : ''}${e.location}` : ''}</div>
-        <div className="row gap wrap" style={{ marginTop: 4 }}><Badge tone="purple">{e.type}</Badge><Badge tone={priorityTone(e.priority)}>{e.priority}</Badge>{!e.done && e.type !== 'Reunião' && days <= 7 && <Badge tone={urgencyTone(u)}>{URGENCY_LABEL[u]}</Badge>}</div>
+        <div className="muted">{[showDate ? formatDate(e.startAt) : '', e.location, proc, who].filter(Boolean).join(' · ')}</div>
+        {e.notes && <div className="muted">{e.notes}</div>}
+        <div className="row gap wrap" style={{ marginTop: 4 }}>
+          <Badge tone="purple">{e.type}</Badge>
+          <Badge tone={priorityTone(e.priority)}>{e.priority}</Badge>
+          {e.party && <Badge>{PARTY_LABEL[e.party]}</Badge>}
+          {e.amount != null && <Badge tone="amber">{formatMZN(e.amount)}</Badge>}
+          {!e.done && e.type !== 'Reunião' && days <= 7 && <Badge tone={urgencyTone(u)}>{URGENCY_LABEL[u]}</Badge>}
+          <Badge tone={e.done ? 'green' : 'neutral'}>{e.done ? 'Cumprido' : 'Por cumprir'}</Badge>
+        </div>
       </div>
       {can && <button className="btn ghost small" onClick={onToggle}>{e.done ? 'Reabrir' : 'Concluir'}</button>}
     </div>

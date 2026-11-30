@@ -37,12 +37,15 @@ export default function Cases() {
       </div>
       <Card>
         {list.length === 0 ? <Empty text="Nenhum caso encontrado." /> : (
-          <div className="table-wrap"><table>
+          <div className="table-wrap"><table className="cards">
             <thead><tr><th>Nº Processo</th><th>Cliente</th><th>Tribunal</th><th>Área</th><th>Valor da causa</th><th>Responsável</th><th>Estado</th></tr></thead>
             <tbody>{list.map((c) => (
               <tr key={c.id} className="click" onClick={() => setViewId(c.id)}>
-                <td><strong>{c.number}</strong></td><td>{clientName(c.clientId)}</td><td style={{ maxWidth: 240 }}>{c.court}</td><td>{c.area}</td>
-                <td>{formatMZN(c.value)}</td><td>{names(c.lawyerIds)}</td><td><Badge tone={caseTone(c.status)}>{c.status}</Badge></td>
+                <td data-label="Processo"><strong>{c.number}</strong></td><td data-label="Cliente">{clientName(c.clientId)}</td><td data-label="Tribunal">{c.court}</td><td data-label="Área">{c.area}</td>
+                <td data-label="Valor">{formatMZN(c.value)}</td><td data-label="Responsável">{names(c.lawyerIds)}</td>
+                <td data-label="Estado" onClick={(e) => e.stopPropagation()}>{can('cases', 'update') ? (
+                  <select className="input" value={c.status} onChange={(e) => store.save('cases', { id: c.id, status: e.target.value as Case['status'] })}>{CASE_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+                ) : <Badge tone={caseTone(c.status)}>{c.status}</Badge>}</td>
               </tr>))}</tbody>
           </table></div>)}
       </Card>

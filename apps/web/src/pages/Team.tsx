@@ -13,13 +13,13 @@ export default function Team() {
         actions={can('team', 'create') && demo && <button className="btn" onClick={() => setEdit({ role: 'advogado', status: 'Ativo' })}>+ Novo membro</button>} />
       {!demo && can('team', 'create') && <div className="card muted">Para adicionar membros no modo nuvem, crie o login em Supabase Auth e insira o perfil em <code>members</code> (ver README). Aqui pode editar perfis existentes.</div>}
       <Card>
-        <div className="table-wrap"><table>
+        <div className="table-wrap"><table className="cards">
           <thead><tr><th>Membro</th><th>Papel</th><th>Cédula / OAM</th><th>Contacto</th><th>Casos ativos</th><th>Casos total</th><th>Tarefas abertas</th><th>Estado</th></tr></thead>
           <tbody>{load.map(({ member: m, activeCases, totalCases, openTasks }) => (
             <tr key={m.id} className={can('team', 'update') ? 'click' : ''} onClick={() => can('team', 'update') && setEdit(m)}>
-              <td><strong>{m.name}</strong><div className="muted">{m.email}</div></td><td><Badge tone="blue">{ROLE_LABEL[m.role]}</Badge></td>
-              <td>{m.professionalId ?? '—'}</td><td>{m.phone}</td><td>{activeCases}</td><td>{totalCases}</td><td>{openTasks}</td>
-              <td><Badge tone={m.status === 'Ativo' ? 'green' : 'neutral'}>{m.status}</Badge></td></tr>))}</tbody>
+              <td data-label="Membro"><strong>{m.name}</strong><div className="muted">{m.email}</div></td><td data-label="Papel"><Badge tone="blue">{ROLE_LABEL[m.role]}</Badge></td>
+              <td data-label="Cédula">{m.professionalId ?? '—'}</td><td data-label="Contacto">{m.phone}</td><td data-label="Casos ativos">{activeCases}</td><td data-label="Casos total">{totalCases}</td><td data-label="Tarefas">{openTasks}</td>
+              <td data-label="Estado"><Badge tone={m.status === 'Ativo' ? 'green' : 'neutral'}>{m.status}</Badge></td></tr>))}</tbody>
         </table></div>
       </Card>
       {edit && <MemberForm initial={edit} demo={demo} onClose={() => setEdit(null)} />}

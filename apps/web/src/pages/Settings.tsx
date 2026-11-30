@@ -29,7 +29,7 @@ export default function Settings() {
       <Card title="O meu perfil">
         <form className="form" onSubmit={submit}>
           <div className="span2 row gap"><div className="avatar" style={{ width: 64, height: 64, fontSize: 24 }}>{avatar ? <img src={avatar} alt="" /> : me.name.charAt(0)}</div>
-            <input type="file" accept="image/*" onChange={(e) => pick(e.target.files?.[0])} /></div>
+            <label className="btn ghost">Escolher fotografia<input type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} /></label></div>
           <Field label="Nome"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
           <Field label="E-mail"><Input value={me.email} disabled /></Field>
           <Field label="Cargo / Papel"><Input value={ROLE_LABEL[me.role]} disabled /></Field>

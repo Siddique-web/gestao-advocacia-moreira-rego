@@ -35,9 +35,9 @@ export default function Tasks() {
               onDragLeave={() => setOver(null)}
               onDrop={(e) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData('text/plain'); const t = db.tasks.find((x) => x.id === id); if (t && t.status !== st) void move(id, st); }}>
               <h3><span>{st}</span><Badge>{items.length}</Badge></h3>
+              {items.length === 0 && <div className="muted" style={{ padding: '4px 6px 8px' }}>Sem tarefas</div>}
               {items.map((t) => {
                 const late = t.dueDate && t.status !== 'Concluído' && daysUntil(t.dueDate) < 0;
-                const idx = TASK_STATUSES.indexOf(t.status);
                 return (
                   <div key={t.id} className="task" draggable={canMove} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)}>
                     <h4 onClick={() => setEdit(t)} style={{ cursor: 'pointer' }}>{t.title}</h4>
@@ -48,10 +48,9 @@ export default function Tasks() {
                     </div>
                     {(t.caseId || t.clientId) && <div className="meta" style={{ marginTop: 6 }}>{t.caseId ? 'Processo ' + db.cases.find((c) => c.id === t.caseId)?.number : db.clients.find((c) => c.id === t.clientId)?.name}</div>}
                     {canMove && (
-                      <div className="row gap" style={{ marginTop: 8 }}>
-                        {idx > 0 && <button className="btn ghost small" onClick={() => move(t.id, TASK_STATUSES[idx - 1])}>← {TASK_STATUSES[idx - 1]}</button>}
-                        {idx < 2 && <button className="btn ghost small" onClick={() => move(t.id, TASK_STATUSES[idx + 1])}>{TASK_STATUSES[idx + 1]} →</button>}
-                      </div>)}
+                      <select className="input" style={{ marginTop: 8 }} value={t.status} onClick={(e) => e.stopPropagation()} onChange={(e) => move(t.id, e.target.value as TaskStatus)}>
+                        {TASK_STATUSES.map((s) => <option key={s}>{s}</option>)}
+                      </select>)}
                   </div>);
               })}
             </div>);

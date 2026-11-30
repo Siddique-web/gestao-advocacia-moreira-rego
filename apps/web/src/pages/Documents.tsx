@@ -27,14 +27,14 @@ export default function Documents() {
       {error && <div className="alert" style={{ marginBottom: 10 }}>{error}</div>}
       <Card>
         {list.length === 0 ? <Empty text="Nenhum documento." /> : (
-          <div className="table-wrap"><table>
+          <div className="table-wrap"><table className="cards">
             <thead><tr><th>Nome</th><th>Categoria</th><th>Cliente / Processo</th><th>Enviado por</th><th>Data</th><th>Tamanho</th><th>Versão</th><th /></tr></thead>
             <tbody>{list.map((d) => (
               <tr key={d.id}>
-                <td><strong>{d.name}</strong></td><td><Badge>{d.category}</Badge></td>
-                <td>{db.clients.find((c) => c.id === d.clientId)?.name ?? '—'}<div className="muted">{db.cases.find((c) => c.id === d.caseId)?.number}</div></td>
-                <td>{who(d.uploadedBy)}</td><td>{formatDate(d.createdAt)}</td><td>{formatBytes(d.size)}</td><td>v{d.version}</td>
-                <td className="row gap"><button className="btn ghost small" onClick={() => download(d.storagePath, d.name)}>Descarregar</button>
+                <td data-label="Nome"><strong>{d.name}</strong></td><td data-label="Categoria"><Badge>{d.category}</Badge></td>
+                <td data-label="Cliente">{db.clients.find((c) => c.id === d.clientId)?.name ?? '—'}<div className="muted">{db.cases.find((c) => c.id === d.caseId)?.number}</div></td>
+                <td data-label="Enviado por">{who(d.uploadedBy)}</td><td data-label="Data">{formatDate(d.createdAt)}</td><td data-label="Tamanho">{formatBytes(d.size)}</td><td data-label="Versão">v{d.version}</td>
+                <td data-label="Ações" className="row gap"><button className="btn ghost small" onClick={() => download(d.storagePath, d.name)}>Descarregar</button>
                   {can('documents', 'delete') && <button className="btn ghost small" onClick={() => { if (confirm('Eliminar documento?')) void run(() => store.remove('documents', d.id)); }}>✕</button>}</td>
               </tr>))}</tbody>
           </table></div>)}

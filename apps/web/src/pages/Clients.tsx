@@ -37,16 +37,16 @@ export default function Clients() {
       </div>
       <Card>
         {list.length === 0 ? <Empty text="Nenhum cliente encontrado." /> : (
-          <div className="table-wrap"><table>
+          <div className="table-wrap"><table className="cards">
             <thead><tr><th>Nome / Denominação</th><th>Tipo</th><th>NUIT</th><th>Contacto</th><th>Local</th><th>Estado</th></tr></thead>
             <tbody>{list.map((c) => (
               <tr key={c.id} className="click" onClick={() => setView(c)}>
-                <td><strong>{c.name}</strong></td>
-                <td>{c.type === 'singular' ? 'Singular' : 'Coletiva'}</td>
-                <td>{formatNUIT(c.nuit)}</td>
-                <td>{c.phone}<div className="muted">{c.email}</div></td>
-                <td>{[c.city, c.province].filter(Boolean).join(', ')}</td>
-                <td><Badge tone={c.status === 'Ativo' ? 'green' : 'neutral'}>{c.status}</Badge></td>
+                <td data-label="Nome"><strong>{c.name}</strong></td>
+                <td data-label="Tipo">{c.type === 'singular' ? 'Singular' : 'Coletiva'}</td>
+                <td data-label="NUIT">{formatNUIT(c.nuit)}</td>
+                <td data-label="Contacto">{c.phone}<div className="muted">{c.email}</div></td>
+                <td data-label="Local">{[c.city, c.province].filter(Boolean).join(', ')}</td>
+                <td data-label="Estado"><Badge tone={c.status === 'Ativo' ? 'green' : 'neutral'}>{c.status}</Badge></td>
               </tr>))}</tbody>
           </table></div>
         )}
