@@ -2,7 +2,7 @@ import type { Database, Member, Row, TableName } from './types';
 import type { Change, DataProvider, UploadInput } from './provider';
 import { uid } from './format';
 import { TABLES } from './types';
-import { buildSeed, ORG_ID } from './seed';
+import { buildSeed, clearDemoRecords, ORG_ID } from './seed';
 import { enforceOfficeTeam, isOfficeEmail, officePasswordOk } from './office';
 import {
   clearSessionKeys, createVaultKeys, isSealedFile, isVaultPayload, loadSessionKeys, openDatabase,
@@ -86,7 +86,7 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
     } else {
       db = parseDb(raw);
     }
-    if (enforceOfficeTeam(db) && keys) await persist();
+    if ((enforceOfficeTeam(db) || clearDemoRecords(db)) && keys) await persist();
     return db;
   }
 
@@ -167,6 +167,7 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
         }
       }
       enforceOfficeTeam(opened);
+      clearDemoRecords(opened);
       const m = opened.members.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
       if (!m || !isOfficeEmail(m.email)) {
         if (next) wipeKeys(next);
