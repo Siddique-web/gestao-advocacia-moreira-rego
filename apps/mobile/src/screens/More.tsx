@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
-import { ROLE_LABEL, caseLoad, formatBytes, formatDate, isValidPhoneMZ, useDb, usePermission, useSession, useStore } from '@adv/shared';
+import { REST_CIPHER, REST_SIGNATURE, ROLE_LABEL, caseLoad, formatBytes, formatDate, isValidPhoneMZ, useDb, usePermission, useSession, useStore } from '@adv/shared';
 import { Badge, Btn, Card, Input, Row, Screen, Segmented, s, useAsync } from '../ui';
 import { C } from '../theme';
 
@@ -19,6 +19,7 @@ export default function More() {
         <Input label="Cédula / OAM" value={pid} onChangeText={setPid} />
         {error ? <Text style={s.err}>{error}</Text> : null}
         <Btn title={busy ? 'A guardar…' : 'Guardar perfil'} disabled={busy} onPress={() => void run(async () => { if (phone && !isValidPhoneMZ(phone)) throw new Error('Telefone inválido (+258 8X XXX XXXX).'); await store.updateOwnProfile({ name, phone, professionalId: pid }); })} />
+        <Text style={[s.muted, { marginTop: 8 }]}>Ligação só por HTTPS com TLS 1.3. Neste aparelho, os dados ficam em {REST_CIPHER} com assinatura {REST_SIGNATURE}.</Text>
       </Card>}
       {tab === 'Equipa' && caseLoad(db).map(({ member: m, activeCases, totalCases, openTasks }) => (
         <Card key={m.id}><Row between><Text style={{ fontWeight: '700', color: C.text }}>{m.name}</Text><Badge tone="blue">{ROLE_LABEL[m.role]}</Badge></Row>

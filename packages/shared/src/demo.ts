@@ -3,6 +3,11 @@ import type { Change, DataProvider, UploadInput } from './provider';
 import { uid } from './format';
 import { TABLES } from './types';
 import { buildSeed, ORG_ID } from './seed';
+import {
+  clearSessionKeys, createVaultKeys, isSealedFile, isVaultPayload, loadSessionKeys, openDatabase,
+  openDatabaseWithKeys, openFile, resealDatabase, saveSessionKeys, sealDatabase, sealFile, wipeKeys,
+  type VaultKeys,
+} from './vault';
 
 export interface KV {
   getItem(k: string): string | null | Promise<string | null>;
@@ -18,58 +23,141 @@ export const DEMO_PASSWORD = 'demo1234';
 const DB_KEY = 'adv.demo.db.v1';
 const SESSION_KEY = 'adv.demo.session.v1';
 const FILE_PREFIX = 'adv.demo.file.';
+const INVALID = 'E-mail ou palavra-passe inválidos.';
 
-/** Provider local: persiste no storage (localStorage/AsyncStorage) e sincroniza separadores via BroadcastChannel. */
+/** Provider local: a carteira fica cifrada no aparelho e os separadores sincronizam via BroadcastChannel. */
 export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { reset(): Promise<void> } {
   let db: Database | null = null;
+  let keys: VaultKeys | null = null;
   const listeners = new Set<(c: Change) => void>();
-  const BC = (globalThis as any).BroadcastChannel as (new (name: string) => any) | undefined;
+  const BC = (globalThis as { BroadcastChannel?: new (name: string) => { unref?: () => void; onmessage: ((ev: { data: unknown }) => void) | null; postMessage: (data: unknown) => void } }).BroadcastChannel;
   const channel = BC ? new BC('adv-demo') : null;
-  channel?.unref?.(); // Node: não manter o processo vivo (no browser não existe)
+  channel?.unref?.();
 
-  const persist = async () => { await storage.setItem(DB_KEY, JSON.stringify(db)); };
+  function lock() {
+    wipeKeys(keys);
+    keys = null;
+    db = null;
+    clearSessionKeys();
+  }
+
+  function parseDb(raw: string): Database {
+    const parsed = JSON.parse(raw) as Database;
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.members)) throw new Error('Dados inválidos.');
+    for (const table of TABLES) if (!Array.isArray(parsed[table])) (parsed[table] as unknown[]) = [];
+    return parsed;
+  }
+
+  const persist = async () => {
+    if (!db || !keys) throw new Error('Dados bloqueados.');
+    const current = await storage.getItem(DB_KEY);
+    const payload = current && isVaultPayload(current)
+      ? resealDatabase(JSON.stringify(db), keys, current)
+      : (await sealDatabase(JSON.stringify(db), DEMO_PASSWORD, keys)).payload;
+    await storage.setItem(DB_KEY, payload);
+  };
+
   async function load(force = false): Promise<Database> {
     if (db && !force) return db;
     const raw = await storage.getItem(DB_KEY);
-    db = raw ? (JSON.parse(raw) as Database) : buildSeed();
-    for (const table of TABLES) if (!Array.isArray(db[table])) (db[table] as unknown[]) = [];
-    if (!raw) await persist();
+    if (!raw) { db = buildSeed(); return db; }
+    if (isVaultPayload(raw)) {
+      if (!keys) throw new Error('Dados bloqueados.');
+      db = parseDb(openDatabaseWithKeys(raw, keys));
+      return db;
+    }
+    db = parseDb(raw);
     return db;
   }
-  const emit = (c: Change) => listeners.forEach((l) => l(c));
 
+  async function sealFiles() {
+    if (!db || !keys) return;
+    for (const doc of db.documents) {
+      const key = FILE_PREFIX + doc.storagePath;
+      const current = await storage.getItem(key);
+      if (!current || isSealedFile(current)) continue;
+      await storage.setItem(key, sealFile(current, keys));
+    }
+  }
+
+  const emit = (c: Change) => listeners.forEach((l) => l(c));
   if (channel) {
-    channel.onmessage = async (ev: { data: unknown }) => {
-      await load(true);
-      emit(ev.data as Change);
+    channel.onmessage = async (ev) => {
+      try {
+        await load(true);
+        emit(ev.data as Change);
+      } catch { /* separador ainda bloqueado */ }
     };
   }
 
   return {
     mode: 'demo',
     async getSession() {
+      const raw = await storage.getItem(DB_KEY);
+      if (raw && !isVaultPayload(raw)) {
+        await storage.removeItem(SESSION_KEY);
+        return null;
+      }
       const id = await storage.getItem(SESSION_KEY);
-      if (!id) return null;
-      return (await load()).members.find((m) => m.id === id) ?? null;
+      const saved = loadSessionKeys();
+      if (!id || !raw || !saved) return null;
+      try {
+        keys = saved;
+        return (await load(true)).members.find((m) => m.id === id) ?? null;
+      } catch {
+        lock();
+        await storage.removeItem(SESSION_KEY);
+        return null;
+      }
     },
     async signIn(email, password) {
-      const d = await load();
-      const m = d.members.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
-      if (!m || password !== DEMO_PASSWORD) throw new Error('E-mail ou palavra-passe inválidos.');
-      if (m.status !== 'Ativo') throw new Error('Conta inativa. Contacte o administrador.');
+      const raw = await storage.getItem(DB_KEY);
+      let opened: Database;
+      let next = keys;
+      if (raw && isVaultPayload(raw)) {
+        try {
+          const vault = await openDatabase(raw, password);
+          opened = parseDb(vault.json);
+          next = vault.keys;
+        } catch {
+          throw new Error(INVALID);
+        }
+      } else {
+        opened = raw ? parseDb(raw) : buildSeed();
+      }
+      const m = opened.members.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
+      if (!m || password !== DEMO_PASSWORD) {
+        if (next && next !== keys) wipeKeys(next);
+        throw new Error(INVALID);
+      }
+      if (m.status !== 'Ativo') {
+        if (next && next !== keys) wipeKeys(next);
+        throw new Error('Conta inativa. Contacte o administrador.');
+      }
+      keys = next ?? createVaultKeys();
+      db = opened;
+      await persist();
+      await sealFiles();
+      saveSessionKeys(keys);
       await storage.setItem(SESSION_KEY, m.id);
       return m;
     },
-    async signOut() { await storage.removeItem(SESSION_KEY); },
+    async signOut() {
+      await storage.removeItem(SESSION_KEY);
+      lock();
+    },
     async loadAll() { return structuredCloneSafe(await load(true)); },
     async upsert<K extends TableName>(table: K, row: Partial<Row<K>>): Promise<Row<K>> {
       const d = await load();
-      const list = d[table] as any[];
+      const list = d[table] as Row<K>[];
       const now = new Date().toISOString();
       const i = row.id ? list.findIndex((r) => r.id === row.id) : -1;
-      let saved: any;
+      let saved: Row<K>;
       if (i >= 0) { saved = { ...list[i], ...row, updatedAt: now }; list[i] = saved; }
-      else { saved = { orgId: ORG_ID, createdAt: now, updatedAt: now, ...row, id: row.id ?? uid() }; list.push(saved); }
+      else {
+        saved = { orgId: ORG_ID, createdAt: now, updatedAt: now, ...row, id: row.id ?? uid() } as Row<K>;
+        list.push(saved);
+      }
       await persist();
       const c: Change = { table, type: 'upsert', row: saved };
       channel?.postMessage(c);
@@ -77,27 +165,33 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
     },
     async remove(table, id) {
       const d = await load();
-      (d as any)[table] = (d[table] as any[]).filter((r) => r.id !== id);
+      (d as Record<TableName, { id: string }[]>)[table] = (d[table] as { id: string }[]).filter((r) => r.id !== id);
       await persist();
       channel?.postMessage({ table, type: 'delete', id } satisfies Change);
     },
     subscribe(l) { listeners.add(l); return () => { listeners.delete(l); }; },
     async uploadFile(input: UploadInput) {
+      if (!keys) throw new Error('Dados bloqueados.');
       const storagePath = `demo/${uid()}`;
+      const plain = input.dataUrl ?? textDataUrl(`Documento de demonstração: ${input.name}`);
       try {
-        await storage.setItem(FILE_PREFIX + storagePath, input.dataUrl ?? textDataUrl(`Documento de demonstração: ${input.name}`));
+        await storage.setItem(FILE_PREFIX + storagePath, sealFile(plain, keys));
       } catch {
         throw new Error('Ficheiro demasiado grande para o modo demo (máx. ~3 MB). Na versão em nuvem não há esta limitação.');
       }
       return { storagePath };
     },
     async getDownloadUrl(path) {
-      return (await storage.getItem(FILE_PREFIX + path)) ?? textDataUrl('Documento de demonstração (conteúdo de exemplo).');
+      const raw = await storage.getItem(FILE_PREFIX + path);
+      if (!raw) return textDataUrl('Documento de demonstração (conteúdo de exemplo).');
+      if (!isSealedFile(raw)) return raw;
+      if (!keys) throw new Error('Dados bloqueados.');
+      return openFile(raw, keys);
     },
     async reset() {
       await storage.removeItem(DB_KEY);
       await storage.removeItem(SESSION_KEY);
-      db = null;
+      lock();
     },
   };
 }

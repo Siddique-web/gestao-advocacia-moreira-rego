@@ -9,3 +9,5 @@ export * from './alerts';
 export * from './seed';
 export * from './demo';
 export * from './supabase';
+export * from './transport';
+export { REST_CIPHER, REST_ITERATIONS, REST_KDF, REST_SIGNATURE } from './vault';

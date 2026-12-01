@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ALERT_DAY_CHOICES, ROLE_LABEL, isValidPhoneMZ, useSession, useStore } from '@adv/shared';
+import { ALERT_DAY_CHOICES, REST_CIPHER, REST_ITERATIONS, REST_KDF, REST_SIGNATURE, ROLE_LABEL, isValidPhoneMZ, useSession, useStore } from '@adv/shared';
 import { Card, Field, Input, PageHeader, useAsync } from '../components/ui';
 import { provider } from '../provider';
 import { readAlertPrefs, writeAlertPrefs } from '../alertPrefs';
@@ -51,6 +51,10 @@ export default function Settings() {
             <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={prefs.sound} onChange={(e) => { const next = { ...prefs, sound: e.target.checked }; setPrefs(next); writeAlertPrefs(next); }} />Tocar um sinal quando houver prazo, custo ou dívida na janela</label>
           </Field>
         </div>
+      </Card>
+      <Card title="Proteção dos dados">
+        <p className="muted">Em trânsito o escritório só comunica por HTTPS. O alojamento oferece TLS 1.3 com AES-256-GCM e ChaCha20-Poly1305, e a troca de chaves é ECDHE. SSL, TLS 1.0 e TLS 1.1 não são aceites. No site publicado, o navegador fica obrigado a continuar em HTTPS.</p>
+        <p className="muted">Neste aparelho, a carteira e os ficheiros ficam cifrados com {REST_CIPHER}. A chave sai da palavra-passe ({REST_KDF}, {REST_ITERATIONS.toLocaleString('pt-PT')} voltas) e cada gravação é assinada com {REST_SIGNATURE}. Na nuvem, a ligação ao servidor é HTTPS e o disco fica cifrado pelo alojamento.</p>
       </Card>
       <Card title="Sessão e dados">
         <p className="muted">Papel <b>{ROLE_LABEL[me.role]}</b> — o acesso a cada módulo é controlado por RBAC (interface) e Row Level Security (base de dados). Sede: Beira, Moçambique. Hora local: UTC+2. Moeda: MZN.</p>
