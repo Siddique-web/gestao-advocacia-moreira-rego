@@ -5,7 +5,7 @@ import { TABLES } from './types';
 import { buildSeed, ORG_ID } from './seed';
 import {
   clearSessionKeys, createVaultKeys, isSealedFile, isVaultPayload, loadSessionKeys, openDatabase,
-  openDatabaseWithKeys, openFile, resealDatabase, saveSessionKeys, sealDatabase, sealFile, wipeKeys,
+  openDatabaseWithKeys, openFile, packKeys, resealDatabase, sealDatabase, sealFile, unpackKeys, wipeKeys,
   type VaultKeys,
 } from './vault';
 
@@ -22,6 +22,7 @@ export const memoryKV = (): KV => {
 export const DEMO_PASSWORD = 'demo1234';
 const DB_KEY = 'adv.demo.db.v1';
 const SESSION_KEY = 'adv.demo.session.v1';
+const KEYS_KEY = 'adv.demo.unlock.v1';
 const FILE_PREFIX = 'adv.demo.file.';
 const INVALID = 'E-mail ou palavra-passe inválidos.';
 
@@ -34,11 +35,22 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
   const channel = BC ? new BC('adv-demo') : null;
   channel?.unref?.();
 
-  function lock() {
+  async function lock() {
     wipeKeys(keys);
     keys = null;
     db = null;
     clearSessionKeys();
+    await storage.removeItem(KEYS_KEY);
+  }
+
+  async function readKeys(): Promise<VaultKeys | null> {
+    const saved = unpackKeys(await storage.getItem(KEYS_KEY));
+    if (saved) return saved;
+    const legacy = loadSessionKeys();
+    if (!legacy) return null;
+    await storage.setItem(KEYS_KEY, packKeys(legacy));
+    clearSessionKeys();
+    return legacy;
   }
 
   function parseDb(raw: string): Database {
@@ -99,13 +111,13 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
         return null;
       }
       const id = await storage.getItem(SESSION_KEY);
-      const saved = loadSessionKeys();
+      const saved = await readKeys();
       if (!id || !raw || !saved) return null;
       try {
         keys = saved;
         return (await load(true)).members.find((m) => m.id === id) ?? null;
       } catch {
-        lock();
+        await lock();
         await storage.removeItem(SESSION_KEY);
         return null;
       }
@@ -138,13 +150,14 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
       db = opened;
       await persist();
       await sealFiles();
-      saveSessionKeys(keys);
+      await storage.setItem(KEYS_KEY, packKeys(keys));
+      clearSessionKeys();
       await storage.setItem(SESSION_KEY, m.id);
       return m;
     },
     async signOut() {
       await storage.removeItem(SESSION_KEY);
-      lock();
+      await lock();
     },
     async loadAll() { return structuredCloneSafe(await load(true)); },
     async upsert<K extends TableName>(table: K, row: Partial<Row<K>>): Promise<Row<K>> {
@@ -191,7 +204,7 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
     async reset() {
       await storage.removeItem(DB_KEY);
       await storage.removeItem(SESSION_KEY);
-      lock();
+      await lock();
     },
   };
 }

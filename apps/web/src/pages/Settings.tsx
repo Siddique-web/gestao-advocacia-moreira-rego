@@ -54,7 +54,7 @@ export default function Settings() {
       </Card>
       <Card title="Proteção dos dados">
         <p className="muted">Em trânsito o escritório só comunica por HTTPS. O alojamento oferece TLS 1.3 com AES-256-GCM e ChaCha20-Poly1305, e a troca de chaves é ECDHE. SSL, TLS 1.0 e TLS 1.1 não são aceites. No site publicado, o navegador fica obrigado a continuar em HTTPS.</p>
-        <p className="muted">Neste aparelho, a carteira e os ficheiros ficam cifrados com {REST_CIPHER}. A chave sai da palavra-passe ({REST_KDF}, {REST_ITERATIONS.toLocaleString('pt-PT')} voltas) e cada gravação é assinada com {REST_SIGNATURE}. Na nuvem, a ligação ao servidor é HTTPS e o disco fica cifrado pelo alojamento.</p>
+        <p className="muted">Neste aparelho, a carteira e os ficheiros ficam cifrados com {REST_CIPHER}. A chave sai da palavra-passe ({REST_KDF}, {REST_ITERATIONS.toLocaleString('pt-PT')} voltas) e cada gravação é assinada com {REST_SIGNATURE}. A sessão mantém-se neste telemóvel até tocar em Sair. A palavra-passe fica no gestor de senhas do telemóvel, não escrita ao lado dos processos. Na nuvem, a ligação ao servidor é HTTPS e o disco fica cifrado pelo alojamento.</p>
       </Card>
       <Card title="Sessão e dados">
         <p className="muted">Papel <b>{ROLE_LABEL[me.role]}</b> — o acesso a cada módulo é controlado por RBAC (interface) e Row Level Security (base de dados). Sede: Beira, Moçambique. Hora local: UTC+2. Moeda: MZN.</p>

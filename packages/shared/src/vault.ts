@@ -128,12 +128,11 @@ function sessionStore(): SessionStore | null {
   return storage ?? null;
 }
 
-export function saveSessionKeys(keys: VaultKeys) {
-  sessionStore()?.setItem(SESSION_KEYS, JSON.stringify({ dek: b64(keys.dek), sig: b64(keys.signSecret) }));
+export function packKeys(keys: VaultKeys): string {
+  return JSON.stringify({ v: 1, dek: b64(keys.dek), sig: b64(keys.signSecret) });
 }
 
-export function loadSessionKeys(): VaultKeys | null {
-  const raw = sessionStore()?.getItem(SESSION_KEYS);
+export function unpackKeys(raw: string | null): VaultKeys | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as { dek?: string; sig?: string };
@@ -145,6 +144,14 @@ export function loadSessionKeys(): VaultKeys | null {
   } catch {
     return null;
   }
+}
+
+export function saveSessionKeys(keys: VaultKeys) {
+  sessionStore()?.setItem(SESSION_KEYS, packKeys(keys));
+}
+
+export function loadSessionKeys(): VaultKeys | null {
+  return unpackKeys(sessionStore()?.getItem(SESSION_KEYS) ?? null);
 }
 
 export function clearSessionKeys() {
