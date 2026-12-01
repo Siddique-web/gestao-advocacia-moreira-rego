@@ -226,6 +226,12 @@ export async function sealDatabase(json: string, password: string, keys: VaultKe
   return { payload, keys };
 }
 
+/** Fecha o cofre com uma palavra-passe nova, mantendo as mesmas chaves dos ficheiros. */
+export async function rewrapDatabase(json: string, keys: VaultKeys, password: string): Promise<string> {
+  const wrapped = await wrapKeys(password, keys);
+  return sealedBody(json, keys, b64(wrapped.salt), wrapped.wrap, REST_ITERATIONS);
+}
+
 export function resealDatabase(json: string, keys: VaultKeys, previous: string): string {
   const prior = envelope(previous);
   return sealedBody(json, keys, prior.salt, prior.wrap, prior.iter);

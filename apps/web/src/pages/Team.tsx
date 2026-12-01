@@ -22,7 +22,6 @@ export default function Team() {
         actions={<>
           <button className="btn ghost" onClick={() => send('pdf')}>PDF {t('staff')}</button>
           <button className="btn" onClick={() => send('xls')}>Excel {t('staff')}</button>
-          {can('team', 'create') && demo && <button className="btn" onClick={() => setEdit({ role: 'advogado', status: 'Ativo' })}>+ Novo membro</button>}
         </>} />
       {!demo && can('team', 'create') && <div className="card muted">Para adicionar membros no modo nuvem, crie o login em Supabase Auth e insira o perfil em <code>members</code> (ver README). Aqui pode editar perfis existentes.</div>}
       <Card>

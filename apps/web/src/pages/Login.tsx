@@ -1,13 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { DEMO_PASSWORD, useAppState, useStore } from '@adv/shared';
-import { provider } from '../provider';
+import { useAppState, useStore } from '@adv/shared';
 import { Field, Input, useAsync } from '../components/ui';
 import { LanguageButton, useI18n } from '../i18n';
-
-const DEMOS = [
-  ['Administrador', 'admin@demo.co.mz'], ['Advogado', 'advogado@demo.co.mz'],
-  ['Estagiário', 'estagiario@demo.co.mz'], ['Administrativo', 'administrativo@demo.co.mz'],
-];
 
 export default function Login() {
   const store = useStore();
@@ -36,16 +30,6 @@ export default function Login() {
           <button className="btn" disabled={busy}>{busy ? t('entering') : t('enter')}</button>
           {(error || initError) && <div className="alert" style={{ gridColumn: 'auto' }}>{error || initError}</div>}
         </div>
-        {provider.mode === 'demo' && (
-          <>
-            <p className="muted" style={{ marginTop: 16, fontSize: 12 }}>Modo demo — palavra-passe <b>{DEMO_PASSWORD}</b>. Escolha um perfil:</p>
-            <div className="demo-accounts">
-              {DEMOS.map(([l, e]) => (
-                <button type="button" key={e} className="btn ghost small" onClick={() => { setEmail(e); setPassword(DEMO_PASSWORD); }}>{l}</button>
-              ))}
-            </div>
-          </>
-        )}
       </form>
     </div>
   );

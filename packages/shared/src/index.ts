@@ -8,6 +8,7 @@ export * from './hooks';
 export * from './alerts';
 export * from './provision';
 export * from './seed';
+export * from './office';
 export * from './demo';
 export * from './supabase';
 export * from './transport';

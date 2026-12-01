@@ -1,5 +1,6 @@
 import type { Database } from './types';
 import { addDays, todayISO } from './format';
+import { officeMembers } from './office';
 
 export const ORG_ID = 'org-demo';
 
@@ -11,13 +12,7 @@ export function buildSeed(): Database {
   const now = new Date().toISOString();
   const b = (id: string) => ({ id, orgId: ORG_ID, createdAt: now, updatedAt: now });
 
-  const members: Database['members'] = [
-    { ...b('m1'), name: 'Dra. Amélia Machava', email: 'admin@demo.co.mz', role: 'administrador', professionalId: 'OAM-1042', phone: '+258 84 301 1122', status: 'Ativo' },
-    { ...b('m2'), name: 'Dr. Carlos Tembe', email: 'advogado@demo.co.mz', role: 'advogado', professionalId: 'OAM-2210', phone: '+258 82 455 7788', status: 'Ativo' },
-    { ...b('m3'), name: 'Dra. Naíra Cumbe', email: 'naira@demo.co.mz', role: 'advogado', professionalId: 'OAM-3057', phone: '+258 86 120 4455', status: 'Ativo' },
-    { ...b('m4'), name: 'Sheila Mondlane', email: 'estagiario@demo.co.mz', role: 'estagiario', phone: '+258 87 777 0101', status: 'Ativo' },
-    { ...b('m5'), name: 'Hélder Sitoe', email: 'administrativo@demo.co.mz', role: 'administrativo', phone: '+258 84 222 9090', status: 'Ativo' },
-  ];
+  const members = officeMembers(now);
 
   const clients: Database['clients'] = [
     { ...b('c1'), type: 'coletiva', name: 'Construções do Índico, Lda', nuit: '400123456', phone: '+258 21 300 100', email: 'juridico@construcoesindico.co.mz', province: 'Maputo Cidade', city: 'Maputo', neighborhood: 'Polana Cimento', address: 'Av. 24 de Julho, nº 1500', status: 'Ativo', notes: 'Cliente desde 2021. Contratos de empreitada.' },

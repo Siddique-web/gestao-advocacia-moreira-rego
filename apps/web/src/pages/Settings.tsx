@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ALERT_DAY_CHOICES, REST_CIPHER, REST_ITERATIONS, REST_KDF, REST_SIGNATURE, ROLE_LABEL, isValidPhoneMZ, useSession, useStore } from '@adv/shared';
 import { Card, Field, Input, PageHeader, useAsync } from '../components/ui';
-import { provider } from '../provider';
 import { readAlertPrefs, writeAlertPrefs } from '../alertPrefs';
 import { useI18n } from '../i18n';
 
@@ -67,7 +66,6 @@ export default function Settings() {
       </Card>
       <Card title="Sessão e dados">
         <p className="muted">Papel <b>{ROLE_LABEL[me.role]}</b> — o acesso a cada módulo é controlado por RBAC (interface) e Row Level Security (base de dados). Sede: Beira, Moçambique. Hora local: UTC+2. Moeda: MZN.</p>
-        {provider.mode === 'demo' && <button className="btn danger" onClick={async () => { if (confirm('Repor todos os dados de demonstração?')) { await (provider as any).reset(); location.reload(); } }}>Repor dados demo</button>}
       </Card>
     </>
   );

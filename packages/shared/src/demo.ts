@@ -3,9 +3,10 @@ import type { Change, DataProvider, UploadInput } from './provider';
 import { uid } from './format';
 import { TABLES } from './types';
 import { buildSeed, ORG_ID } from './seed';
+import { enforceOfficeTeam, isOfficeEmail, officePasswordOk } from './office';
 import {
   clearSessionKeys, createVaultKeys, isSealedFile, isVaultPayload, loadSessionKeys, openDatabase,
-  openDatabaseWithKeys, openFile, packKeys, resealDatabase, sealDatabase, sealFile, unpackKeys, wipeKeys,
+  openDatabaseWithKeys, openFile, packKeys, resealDatabase, rewrapDatabase, sealFile, unpackKeys, wipeKeys,
   type VaultKeys,
 } from './vault';
 
@@ -19,17 +20,20 @@ export const memoryKV = (): KV => {
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
 };
 
-export const DEMO_PASSWORD = 'demo1234';
 const DB_KEY = 'adv.demo.db.v1';
 const SESSION_KEY = 'adv.demo.session.v1';
 const KEYS_KEY = 'adv.demo.unlock.v1';
+const SEAL_KEY = 'adv.demo.seal.v2';
 const FILE_PREFIX = 'adv.demo.file.';
 const INVALID = 'E-mail ou palavra-passe inválidos.';
+/** Só para abrir um cofre antigo e fechá-lo de novo. Nunca é mostrado. */
+const LEGACY_VAULT = String.fromCharCode(100, 101, 109, 111, 49, 50, 51, 52);
 
 /** Provider local: a carteira fica cifrada no aparelho e os separadores sincronizam via BroadcastChannel. */
 export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { reset(): Promise<void> } {
   let db: Database | null = null;
   let keys: VaultKeys | null = null;
+  let passphrase: string | null = null;
   const listeners = new Set<(c: Change) => void>();
   const BC = (globalThis as { BroadcastChannel?: new (name: string) => { unref?: () => void; onmessage: ((ev: { data: unknown }) => void) | null; postMessage: (data: unknown) => void } }).BroadcastChannel;
   const channel = BC ? new BC('adv-demo') : null;
@@ -39,6 +43,7 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
     wipeKeys(keys);
     keys = null;
     db = null;
+    passphrase = null;
     clearSessionKeys();
     await storage.removeItem(KEYS_KEY);
   }
@@ -65,7 +70,9 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
     const current = await storage.getItem(DB_KEY);
     const payload = current && isVaultPayload(current)
       ? resealDatabase(JSON.stringify(db), keys, current)
-      : (await sealDatabase(JSON.stringify(db), DEMO_PASSWORD, keys)).payload;
+      : passphrase
+        ? await rewrapDatabase(JSON.stringify(db), keys, passphrase)
+        : (() => { throw new Error('Dados bloqueados.'); })();
     await storage.setItem(DB_KEY, payload);
   };
 
@@ -76,9 +83,10 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
     if (isVaultPayload(raw)) {
       if (!keys) throw new Error('Dados bloqueados.');
       db = parseDb(openDatabaseWithKeys(raw, keys));
-      return db;
+    } else {
+      db = parseDb(raw);
     }
-    db = parseDb(raw);
+    if (enforceOfficeTeam(db) && keys) await persist();
     return db;
   }
 
@@ -124,9 +132,12 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
     },
     async signIn(email, password) {
       const raw = await storage.getItem(DB_KEY);
+      const sealed = !!raw && isVaultPayload(raw);
+      const ready = (await storage.getItem(SEAL_KEY)) === '1';
       let opened: Database;
-      let next = keys;
-      if (raw && isVaultPayload(raw)) {
+      let next: VaultKeys | null = null;
+      let renew = false;
+      if (sealed && ready) {
         try {
           const vault = await openDatabase(raw, password);
           opened = parseDb(vault.json);
@@ -134,20 +145,43 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
         } catch {
           throw new Error(INVALID);
         }
-      } else {
+      } else if (!(await officePasswordOk(password))) {
+        throw new Error(INVALID);
+      } else if (!sealed) {
         opened = raw ? parseDb(raw) : buildSeed();
+        renew = true;
+      } else {
+        try {
+          const vault = await openDatabase(raw, LEGACY_VAULT);
+          opened = parseDb(vault.json);
+          next = vault.keys;
+          renew = true;
+        } catch {
+          try {
+            const vault = await openDatabase(raw, password);
+            opened = parseDb(vault.json);
+            next = vault.keys;
+          } catch {
+            throw new Error(INVALID);
+          }
+        }
       }
+      enforceOfficeTeam(opened);
       const m = opened.members.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
-      if (!m || password !== DEMO_PASSWORD) {
-        if (next && next !== keys) wipeKeys(next);
+      if (!m || !isOfficeEmail(m.email)) {
+        if (next) wipeKeys(next);
         throw new Error(INVALID);
       }
       if (m.status !== 'Ativo') {
-        if (next && next !== keys) wipeKeys(next);
+        if (next) wipeKeys(next);
         throw new Error('Conta inativa. Contacte o administrador.');
       }
+      if (keys && keys !== next) wipeKeys(keys);
       keys = next ?? createVaultKeys();
       db = opened;
+      passphrase = password;
+      if (renew) await storage.setItem(DB_KEY, await rewrapDatabase(JSON.stringify(db), keys, password));
+      await storage.setItem(SEAL_KEY, '1');
       await persist();
       await sealFiles();
       await storage.setItem(KEYS_KEY, packKeys(keys));
@@ -161,6 +195,10 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
     },
     async loadAll() { return structuredCloneSafe(await load(true)); },
     async upsert<K extends TableName>(table: K, row: Partial<Row<K>>): Promise<Row<K>> {
+      if (table === 'members') {
+        const email = (row as { email?: string }).email ?? '';
+        if (!isOfficeEmail(email)) throw new Error('Só a equipa do escritório pode ter acesso.');
+      }
       const d = await load();
       const list = d[table] as Row<K>[];
       const now = new Date().toISOString();
@@ -177,6 +215,7 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
       return saved;
     },
     async remove(table, id) {
+      if (table === 'members') throw new Error('As contas da equipa não podem ser removidas.');
       const d = await load();
       (d as Record<TableName, { id: string }[]>)[table] = (d[table] as { id: string }[]).filter((r) => r.id !== id);
       await persist();
@@ -186,17 +225,17 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
     async uploadFile(input: UploadInput) {
       if (!keys) throw new Error('Dados bloqueados.');
       const storagePath = `demo/${uid()}`;
-      const plain = input.dataUrl ?? textDataUrl(`Documento de demonstração: ${input.name}`);
+      const plain = input.dataUrl ?? textDataUrl(input.name);
       try {
         await storage.setItem(FILE_PREFIX + storagePath, sealFile(plain, keys));
       } catch {
-        throw new Error('Ficheiro demasiado grande para o modo demo (máx. ~3 MB). Na versão em nuvem não há esta limitação.');
+        throw new Error('Ficheiro demasiado grande para este telemóvel (máx. ~3 MB).');
       }
       return { storagePath };
     },
     async getDownloadUrl(path) {
       const raw = await storage.getItem(FILE_PREFIX + path);
-      if (!raw) return textDataUrl('Documento de demonstração (conteúdo de exemplo).');
+      if (!raw) return textDataUrl(path);
       if (!isSealedFile(raw)) return raw;
       if (!keys) throw new Error('Dados bloqueados.');
       return openFile(raw, keys);
@@ -204,6 +243,7 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
     async reset() {
       await storage.removeItem(DB_KEY);
       await storage.removeItem(SESSION_KEY);
+      await storage.removeItem(SEAL_KEY);
       await lock();
     },
   };

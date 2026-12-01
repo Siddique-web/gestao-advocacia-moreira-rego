@@ -145,7 +145,7 @@ export default function Layout() {
             <div><strong>{session?.name}</strong><small>{session && (lang === 'en' ? { administrador: 'Administrator', advogado: 'Lawyer', estagiario: 'Trainee', administrativo: 'Office staff' }[session.role] : ROLE_LABEL[session.role])}</small></div>
           </div>
           <div className="row gap between">
-            <span className={'mode ' + provider.mode}>{provider.mode === 'demo' ? t('demo') : t('cloud')}</span>
+            {provider.mode === 'cloud' && <span className="mode cloud">{t('cloud')}</span>}
             <button className="btn ghost small" onClick={() => store.signOut()}>{t('out')}</button>
           </div>
         </div>
@@ -155,7 +155,7 @@ export default function Layout() {
         <header className="topbar">
           <SearchBox />
           <LanguageButton />
-          <span className={'mode ' + provider.mode}>{provider.mode === 'demo' ? t('demo_short') : t('cloud')}</span>
+          {provider.mode === 'cloud' && <span className="mode cloud">{t('cloud')}</span>}
           {creates.length > 0 && (
             <div className="menu" ref={menu}>
               <button className="btn gold" onClick={() => setNovo((v) => !v)}>{t('new')}</button>
