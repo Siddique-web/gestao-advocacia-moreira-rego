@@ -3,12 +3,8 @@ self.addEventListener('install', (event) => { event.waitUntil(self.skipWaiting()
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    const blocked = keys.includes('adv-static-v2');
     await Promise.all(keys.map((key) => caches.delete(key)));
     await self.clients.claim();
-    if (!blocked) return;
-    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    await Promise.all(windows.map((client) => client.navigate?.(client.url)));
   })());
 });
 

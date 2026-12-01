@@ -37,9 +37,9 @@ for (let i = 0; i < 6; i++) for (const part of ['a', 'b', 'c']) DEMO_IDS.add(`x$
 
 /** Retira os clientes, processos e movimentos de exemplo, e o que estiver ligado a eles. */
 export function clearDemoRecords(db: Database): boolean {
-  const before = JSON.stringify(db);
+  let changed = false;
   const removed = new Set<string>();
-  const drop = (id: string) => { removed.add(id); return false; };
+  const drop = (id: string) => { removed.add(id); changed = true; return false; };
   const linked = (row: { id: string; clientId?: string; caseId?: string }) =>
     DEMO_IDS.has(row.id) || (!!row.clientId && removed.has(row.clientId)) || (!!row.caseId && removed.has(row.caseId));
 
@@ -53,5 +53,5 @@ export function clearDemoRecords(db: Database): boolean {
   db.transactions = db.transactions.filter((row) => (linked(row) || (!!row.invoiceId && removed.has(row.invoiceId)) ? drop(row.id) : true));
   db.provisionMoves = db.provisionMoves.filter((row) => (linked(row) ? drop(row.id) : true));
   db.activity = db.activity.filter((row) => (DEMO_IDS.has(row.id) || removed.has(row.entityId) ? drop(row.id) : true));
-  return JSON.stringify(db) !== before;
+  return changed;
 }

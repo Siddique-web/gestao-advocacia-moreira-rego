@@ -33,16 +33,7 @@ export default function App() {
   const { status } = useAppState();
   useEffect(() => { void store.init(); }, [store]);
 
-  const { t } = useI18n();
-  if (status === 'loading') {
-    return (
-      <div className="splash">
-        <img src="/logo.png" alt="Moreira Rêgo Advogado" />
-        <span>{t('loading')}</span>
-      </div>
-    );
-  }
-  if (status === 'signedOut') return <Login />;
+  if (status !== 'ready') return <Login />;
 
   return (
     <Routes>

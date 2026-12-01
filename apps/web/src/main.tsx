@@ -8,7 +8,18 @@ import { store } from './provider';
 import './styles.css';
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => { void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`); });
+  const once = 'adv.sw.reload';
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) { hadController = true; return; }
+    if (sessionStorage.getItem(once) === '1') return;
+    sessionStorage.setItem(once, '1');
+    location.reload();
+  });
+  window.setTimeout(() => sessionStorage.removeItem(once), 4000);
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: 'none' });
+  });
 }
 
 if (location.protocol === 'http:' && !isLocalDevHost(location.hostname)) {

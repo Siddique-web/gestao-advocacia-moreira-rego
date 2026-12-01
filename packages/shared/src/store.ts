@@ -31,11 +31,21 @@ export class AppStore {
     this.listeners.forEach((l) => l());
   }
 
-  async init() {
+  private opening?: Promise<void>;
+
+  init() {
+    if (!this.opening) this.opening = this.open();
+    return this.opening;
+  }
+
+  private async open() {
     try {
       const m = await this.provider.getSession();
-      if (m) await this.bootstrap(m); else this.set({ status: 'signedOut' });
+      if (this.state.status === 'ready') return;
+      if (m) await this.bootstrap(m);
+      else this.set({ status: 'signedOut' });
     } catch (e: any) {
+      if (this.state.status === 'ready') return;
       this.set({ status: 'signedOut', error: e?.message ?? String(e) });
     }
   }

@@ -22,7 +22,7 @@ export default function Login() {
   return (
     <div className="login">
       <form className="login-card" method="post" autoComplete="on" onSubmit={submit}>
-        <div className="row between"><h1 className="login-brand"><img src="/logo.png" alt="Moreira Rêgo Advogado" /></h1><LanguageButton /></div>
+        <div className="row between"><h1 className="login-brand"><img src={`${import.meta.env.BASE_URL}logo.png`} alt="Moreira Rêgo Advogado" /></h1><LanguageButton /></div>
         <p className="muted">{lang === 'en' ? 'Office management · Beira, Mozambique' : 'Sistema de gestão do escritório · Beira, Moçambique'}</p>
         <div className="grid" style={{ marginTop: 18 }}>
           <Field label="E-mail"><Input type="email" name="username" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required /></Field>

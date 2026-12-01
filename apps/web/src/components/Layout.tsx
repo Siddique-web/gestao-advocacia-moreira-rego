@@ -126,7 +126,7 @@ export default function Layout() {
       <button type="button" className="nav-backdrop" aria-label={t('close_menu')} tabIndex={navOpen ? 0 : -1} onClick={() => setNavOpen(false)} />
       <aside className="sidebar" id="nav-principal">
         <div className="brand">
-          <img className="brand-logo" src="/logo.png" alt="Moreira Rêgo Advogado" />
+          <img className="brand-logo" src={`${import.meta.env.BASE_URL}logo.png`} alt="Moreira Rêgo Advogado" />
         </div>
         <nav>
           {NAV.filter((n) => can(n.res)).map((n) => (

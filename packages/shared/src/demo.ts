@@ -65,16 +65,22 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
     return parsed;
   }
 
-  const persist = async () => {
-    if (!db || !keys) throw new Error('Dados bloqueados.');
-    const current = await storage.getItem(DB_KEY);
-    const payload = current && isVaultPayload(current)
-      ? resealDatabase(JSON.stringify(db), keys, current)
-      : passphrase
-        ? await rewrapDatabase(JSON.stringify(db), keys, passphrase)
-        : (() => { throw new Error('Dados bloqueados.'); })();
-    await storage.setItem(DB_KEY, payload);
-  };
+  let writing: Promise<void> = Promise.resolve();
+  function persist(): Promise<void> {
+    const job = writing.then(async () => {
+      if (!db || !keys) throw new Error('Dados bloqueados.');
+      const json = JSON.stringify(db);
+      const current = await storage.getItem(DB_KEY);
+      const payload = current && isVaultPayload(current)
+        ? resealDatabase(json, keys, current)
+        : passphrase
+          ? await rewrapDatabase(json, keys, passphrase)
+          : (() => { throw new Error('Dados bloqueados.'); })();
+      await storage.setItem(DB_KEY, payload);
+    });
+    writing = job.then(() => undefined, () => undefined);
+    return job;
+  }
 
   async function load(force = false): Promise<Database> {
     if (db && !force) return db;
@@ -86,7 +92,7 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
     } else {
       db = parseDb(raw);
     }
-    if ((enforceOfficeTeam(db) || clearDemoRecords(db)) && keys) await persist();
+    if ((enforceOfficeTeam(db) || clearDemoRecords(db)) && keys) void persist().catch(() => undefined);
     return db;
   }
 
@@ -104,7 +110,9 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
   if (channel) {
     channel.onmessage = async (ev) => {
       try {
-        await load(true);
+        await writing;
+        db = null;
+        await load(false);
         emit(ev.data as Change);
       } catch { /* separador ainda bloqueado */ }
     };
@@ -123,7 +131,7 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
       if (!id || !raw || !saved) return null;
       try {
         keys = saved;
-        return (await load(true)).members.find((m) => m.id === id) ?? null;
+        return (await load(false)).members.find((m) => m.id === id) ?? null;
       } catch {
         await lock();
         await storage.removeItem(SESSION_KEY);
@@ -191,10 +199,11 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
       return m;
     },
     async signOut() {
+      await writing;
       await storage.removeItem(SESSION_KEY);
       await lock();
     },
-    async loadAll() { return structuredCloneSafe(await load(true)); },
+    async loadAll() { return structuredCloneSafe(await load(false)); },
     async upsert<K extends TableName>(table: K, row: Partial<Row<K>>): Promise<Row<K>> {
       if (table === 'members') {
         const email = (row as { email?: string }).email ?? '';
