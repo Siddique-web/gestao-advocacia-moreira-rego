@@ -306,8 +306,14 @@ tbody tr:hover{background:#fafbff}tr.click{cursor:pointer}
 .case-sheet td.ord{text-align:center}
 .case-sheet td.money{text-align:right}
 .case-sheet td.banner{background:var(--burgundy);color:#fff;font-weight:700;text-align:center;letter-spacing:.03em}
+#adv-doc{position:fixed;inset:0;z-index:90;background:#f6f3f8;overflow:auto;padding:12px}
+.adv-doc-bar{position:sticky;top:0;z-index:2;display:flex;justify-content:flex-end;gap:8px;padding:10px;margin-bottom:12px;background:#fff;border:1px solid var(--line);border-radius:12px}
+#adv-doc .paper{background:#fff;color:#1c1730;border-radius:12px;padding:16px;font-family:"Segoe UI",Calibri,sans-serif}
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
+  body.adv-printing > *:not(#adv-doc){display:none !important}
+  body.adv-printing #adv-doc{position:static;overflow:visible;background:#fff;padding:0}
+  body.adv-printing #adv-doc .paper{padding:0;border-radius:0}
   .sidebar,.topbar,.nav-toggle,.nav-backdrop,.no-print{display:none !important}
   .shell,.workspace,.canvas,.content{display:block;height:auto;overflow:visible;background:#fff;padding:0}
   .canvas{box-shadow:none;border-radius:0}

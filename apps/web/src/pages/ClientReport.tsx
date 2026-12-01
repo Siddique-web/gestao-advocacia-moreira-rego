@@ -25,8 +25,7 @@ export default function ClientReport() {
   async function openStatus(docLang: DocLang) {
     setSheetLang(docLang);
     const ready = caseStatusSections(db, client, docLang);
-    const opened = await exportPdf(ready.title, ready.sections, docLang);
-    if (!opened) window.print();
+    await exportPdf(ready.title, ready.sections, docLang);
   }
   const sections = (): DocSection[] => [
     { heading: 'Identificação', rows: [['Campo', 'Valor'], ['Nome', client.name], ['NUIT', formatNUIT(client.nuit)], ['Tipo', client.type === 'singular' ? 'Pessoa singular' : 'Pessoa coletiva'], ['Telefone', client.phone ?? ''], ['E-mail', client.email ?? ''], ['Província', client.province ?? ''], ['Cidade', client.city ?? ''], ['Morada', client.address ?? ''], ['Já pago (MZN)', paidTotal], ['Em dívida (MZN)', owedTotal]] },
@@ -43,10 +42,10 @@ export default function ClientReport() {
       <PageHeader title={`Relatório · ${client.name}`} subtitle={`Extraído em ${formatDateTime(new Date().toISOString())} · Moreira Rêgo Advogado`}
         actions={<div className="row gap wrap">
           <Link className="btn ghost" to="/clientes">{lang === 'en' ? 'Back' : 'Voltar'}</Link>
-          <button className="btn" onClick={() => void openStatus('pt')}>Tabela PT</button>
-          <button className="btn" onClick={() => void openStatus('en')}>Table EN</button>
+          <button type="button" className="btn" onClick={() => void openStatus('pt')}>Tabela PT</button>
+          <button type="button" className="btn" onClick={() => void openStatus('en')}>Table EN</button>
           <button className="btn ghost" onClick={() => { const docLang: DocLang = sheetLang; const r = caseStatusSections(db, client, docLang); void exportExcel(`pendentes-${client.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.xls`, r.title, r.sections, docLang); }}>Excel</button>
-          <button className="btn ghost" onClick={() => void exportPdf(title, sections())}>{lang === 'en' ? 'Full dossier' : 'Dossier completo'}</button>
+          <button type="button" className="btn ghost" onClick={() => void exportPdf(title, sections())}>{lang === 'en' ? 'Full dossier' : 'Dossier completo'}</button>
         </div>} />
       </div>
       <section className="case-sheet">

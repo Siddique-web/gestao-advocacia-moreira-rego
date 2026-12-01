@@ -46,7 +46,7 @@ export default function Provision() {
     <>
       <PageHeader title={en ? 'Daily provision' : 'Provisão do dia'} subtitle={en ? 'Copies, travel, what the client paid in and what the firm advanced' : 'Cópias, deslocações, o que o cliente disponibilizou e o que a empresa adiantou'}
         actions={<div className="row gap wrap">
-          <button className="btn ghost" onClick={() => send('pdf')}>PDF</button>
+          <button type="button" className="btn ghost" onClick={() => send('pdf')}>PDF</button>
           <button className="btn" onClick={() => send('xls')}>Excel</button>
         </div>} />
       <div className="grid g3" style={{ marginBottom: 16 }}>

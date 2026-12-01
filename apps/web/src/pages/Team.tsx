@@ -20,7 +20,7 @@ export default function Team() {
     <>
       <PageHeader title={t('team_title')} subtitle={t('team_sub')}
         actions={<>
-          <button className="btn ghost" onClick={() => send('pdf')}>PDF {t('staff')}</button>
+          <button type="button" className="btn ghost" onClick={() => send('pdf')}>PDF {t('staff')}</button>
           <button className="btn" onClick={() => send('xls')}>Excel {t('staff')}</button>
         </>} />
       {!demo && can('team', 'create') && <div className="card muted">Para adicionar membros no modo nuvem, crie o login em Supabase Auth e insira o perfil em <code>members</code> (ver README). Aqui pode editar perfis existentes.</div>}
@@ -32,7 +32,7 @@ export default function Team() {
               <td data-label="Membro"><strong>{m.name}</strong><div className="muted">{m.email}</div></td><td data-label="Papel"><Badge tone="blue">{ROLE_LABEL[m.role]}</Badge></td>
               <td data-label="Cédula">{m.professionalId ?? '—'}</td><td data-label="Contacto">{m.phone}</td><td data-label="Casos ativos">{activeCases}</td><td data-label="Casos total">{totalCases}</td><td data-label="Tarefas">{openTasks}</td>
               <td data-label="Estado"><Badge tone={m.status === 'Ativo' ? 'green' : 'neutral'}>{m.status}</Badge></td>
-              <td data-label={t('staff')} onClick={(e) => e.stopPropagation()}><button className="btn ghost small" type="button" onClick={() => send('pdf', m.id)}>PDF</button></td></tr>))}</tbody>
+              <td data-label={t('staff')} onClick={(e) => e.stopPropagation()}><button className="btn ghost small" type="button" onClick={(e) => { e.stopPropagation(); send('pdf', m.id); }}>PDF</button></td></tr>))}</tbody>
         </table></div>
       </Card>
       {edit && <MemberForm initial={edit} demo={demo} onClose={() => setEdit(null)} />}

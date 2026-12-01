@@ -29,9 +29,9 @@ export default function Reports() {
       <PageHeader title={t('rep_title')} subtitle={t('rep_sub')}
         actions={<>
           <select className="input" value={period} onChange={(e) => setPeriod(e.target.value as PeriodPreset)}>{(Object.keys(PERIOD_LABEL) as PeriodPreset[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}</select>
-          <button className="btn ghost" onClick={() => exportPdf(`Relatório do escritório · ${PERIOD_LABEL[period]}`, sections())}>PDF</button>
+          <button type="button" className="btn ghost" onClick={() => void exportPdf(`Relatório do escritório · ${PERIOD_LABEL[period]}`, sections())}>PDF</button>
           <button className="btn" onClick={() => exportExcel('relatorio-escritorio.xls', `Relatório do escritório · ${PERIOD_LABEL[period]}`, sections())}>Excel</button>
-          <button className="btn ghost" onClick={() => { const r = staffSections(db, lang); void exportPdf(r.title, r.sections, lang); }}>PDF {t('staff')}</button>
+          <button type="button" className="btn ghost" onClick={() => { const r = staffSections(db, lang); void exportPdf(r.title, r.sections, lang); }}>PDF {t('staff')}</button>
           <button className="btn" onClick={() => { const r = staffSections(db, lang); void exportExcel('desempenho-equipa.xls', r.title, r.sections, lang); }}>Excel {t('staff')}</button>
         </>} />
       <div className="grid g3" style={{ marginBottom: 16 }}>
