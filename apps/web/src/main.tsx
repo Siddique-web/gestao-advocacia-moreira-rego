@@ -6,6 +6,10 @@ import App from './App';
 import { store } from './provider';
 import './styles.css';
 
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`); });
+}
+
 if (location.protocol === 'http:' && !isLocalDevHost(location.hostname)) {
   location.replace(`https://${location.host}${location.pathname}${location.search}${location.hash}`);
 } else createRoot(document.getElementById('root')!).render(

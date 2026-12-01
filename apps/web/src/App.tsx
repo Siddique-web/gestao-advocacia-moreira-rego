@@ -1,29 +1,35 @@
-import { useEffect, type ReactElement } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, type ReactElement } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAppState, usePermission, useStore, type Resource } from '@adv/shared';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
-import Clients from './pages/Clients';
-import Cases from './pages/Cases';
-import Tasks from './pages/Tasks';
-import CalendarPage from './pages/Calendar';
-import Documents from './pages/Documents';
-import Finance from './pages/Finance';
-import Team from './pages/Team';
-import Reports from './pages/Reports';
-import Settings from './pages/Settings';
-import ClientReport from './pages/ClientReport';
+
+const Clients = lazy(() => import('./pages/Clients'));
+const Cases = lazy(() => import('./pages/Cases'));
+const Tasks = lazy(() => import('./pages/Tasks'));
+const CalendarPage = lazy(() => import('./pages/Calendar'));
+const Documents = lazy(() => import('./pages/Documents'));
+const Finance = lazy(() => import('./pages/Finance'));
+const Team = lazy(() => import('./pages/Team'));
+const Reports = lazy(() => import('./pages/Reports'));
+const Settings = lazy(() => import('./pages/Settings'));
+const ClientReport = lazy(() => import('./pages/ClientReport'));
 
 function Guard({ res, children }: { res: Resource; children: ReactElement }) {
   const can = usePermission();
   return can(res) ? children : <Navigate to="/" replace />;
 }
 
+function Later({ children }: { children: ReactElement }) {
+  return <Suspense fallback={<p className="muted">A abrir…</p>}>{children}</Suspense>;
+}
+
 export default function App() {
   const store = useStore();
   const { status } = useAppState();
   useEffect(() => { void store.init(); }, [store]);
+  useLayoutEffect(() => { document.getElementById('boot')?.remove(); }, []);
 
   if (status === 'loading') {
     return (
@@ -39,16 +45,16 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Guard res="dashboard"><Dashboard /></Guard>} />
-        <Route path="clientes" element={<Guard res="clients"><Clients /></Guard>} />
-        <Route path="casos" element={<Guard res="cases"><Cases /></Guard>} />
-        <Route path="tarefas" element={<Guard res="tasks"><Tasks /></Guard>} />
-        <Route path="calendario" element={<Guard res="calendar"><CalendarPage /></Guard>} />
-        <Route path="documentos" element={<Guard res="documents"><Documents /></Guard>} />
-        <Route path="financeiro" element={<Guard res="finance"><Finance /></Guard>} />
-        <Route path="equipa" element={<Guard res="team"><Team /></Guard>} />
-        <Route path="relatorios" element={<Guard res="reports"><Reports /></Guard>} />
-        <Route path="configuracoes" element={<Settings />} />
-        <Route path="relatorio/:clientId" element={<Guard res="clients"><ClientReport /></Guard>} />
+        <Route path="clientes" element={<Later><Guard res="clients"><Clients /></Guard></Later>} />
+        <Route path="casos" element={<Later><Guard res="cases"><Cases /></Guard></Later>} />
+        <Route path="tarefas" element={<Later><Guard res="tasks"><Tasks /></Guard></Later>} />
+        <Route path="calendario" element={<Later><Guard res="calendar"><CalendarPage /></Guard></Later>} />
+        <Route path="documentos" element={<Later><Guard res="documents"><Documents /></Guard></Later>} />
+        <Route path="financeiro" element={<Later><Guard res="finance"><Finance /></Guard></Later>} />
+        <Route path="equipa" element={<Later><Guard res="team"><Team /></Guard></Later>} />
+        <Route path="relatorios" element={<Later><Guard res="reports"><Reports /></Guard></Later>} />
+        <Route path="configuracoes" element={<Later><Settings /></Later>} />
+        <Route path="relatorio/:clientId" element={<Later><Guard res="clients"><ClientReport /></Guard></Later>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

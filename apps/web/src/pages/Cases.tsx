@@ -1,11 +1,11 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AREAS, CASE_STATUSES, PARTY_LABEL, formatDate, formatDateTime, formatMZN, normalize, parseMZN, todayISO, useDb, usePermission, useStore,
   type Case,
 } from '@adv/shared';
 import { Badge, Card, Empty, Field, Input, Modal, PageHeader, caseTone, useAsync, useDraft } from '../components/ui';
-import CaseImport from './CaseImport';
+const CaseImport = lazy(() => import('./CaseImport'));
 
 const blank = (): Partial<Case> => ({ area: 'Cível', status: 'Aberto', lawyerIds: [], value: 0, openedAt: todayISO(), number: '', court: '' });
 
@@ -55,7 +55,7 @@ export default function Cases() {
           </table></div>)}
       </Card>
       {view && <CaseDetail c={view} onClose={() => setViewId(null)} onEdit={() => { setEdit(view); setViewId(null); }} />}
-      {importOpen && <CaseImport onClose={() => setImportOpen(false)} />}
+      {importOpen && <Suspense fallback={null}><CaseImport onClose={() => setImportOpen(false)} /></Suspense>}
       {edit && <CaseForm initial={edit} lawyers={lawyers} onClose={() => setEdit(null)} />}
     </>
   );
