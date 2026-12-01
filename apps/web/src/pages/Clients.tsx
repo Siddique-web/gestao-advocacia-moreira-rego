@@ -111,7 +111,7 @@ function ClientDetail({ client, onClose, onEdit, canEdit }: { client: Client; on
     <Modal title={client.name} onClose={onClose} wide>
       <div className="row gap between wrap" style={{ marginBottom: 12 }}>
         <div className="muted">NUIT {formatNUIT(client.nuit)} · {client.type === 'singular' ? 'Pessoa singular' : 'Pessoa coletiva'} · {client.phone} · {client.email}</div>
-        <div className="row gap wrap"><Link className="btn small" to={`/relatorio/${client.id}`}>Extrair relatório</Link>{canEdit && <button className="btn ghost small" onClick={onEdit}>Editar</button>}</div>
+        <div className="row gap wrap"><Link className="btn small" to={`/provisao?cliente=${client.id}`}>Registar provisão</Link><Link className="btn ghost small" to={`/relatorio/${client.id}`}>Extrair relatório</Link>{canEdit && <button className="btn ghost small" onClick={onEdit}>Editar</button>}</div>
       </div>
       {client.notes && <p>{client.notes}</p>}
       <h3 style={{ margin: '14px 0 6px' }}>Processos ({cases.length})</h3>

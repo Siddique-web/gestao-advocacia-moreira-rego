@@ -7,7 +7,7 @@ const KEY = 'adv.lang';
 const dict = {
   pt: {
     nav_panel: 'Painel', nav_clients: 'Clientes', nav_cases: 'Casos', nav_tasks: 'Tarefas', nav_calendar: 'Calendário',
-    nav_documents: 'Documentos', nav_finance: 'Financeiro', nav_team: 'Equipa', nav_reports: 'Relatórios', nav_settings: 'Configurações',
+    nav_documents: 'Documentos', nav_finance: 'Financeiro', nav_provision: 'Provisão', nav_team: 'Equipa', nav_reports: 'Relatórios', nav_settings: 'Configurações',
     search: 'Pesquisar processos, clientes, NUIT, tarefas…', none: 'Sem resultados.',
     new: '+ Novo', kind_client: 'Cliente', kind_case: 'Processo', kind_task: 'Tarefa', kind_deadline: 'Prazo ou audiência', kind_doc: 'Documento', kind_invoice: 'Fatura',
     out: 'Sair', demo: 'Modo demo', cloud: 'Nuvem', demo_short: 'Demo', open_menu: 'Abrir menu', close_menu: 'Fechar menu',
@@ -36,7 +36,7 @@ const dict = {
   },
   en: {
     nav_panel: 'Dashboard', nav_clients: 'Clients', nav_cases: 'Cases', nav_tasks: 'Tasks', nav_calendar: 'Calendar',
-    nav_documents: 'Documents', nav_finance: 'Finance', nav_team: 'Team', nav_reports: 'Reports', nav_settings: 'Settings',
+    nav_documents: 'Documents', nav_finance: 'Finance', nav_provision: 'Provision', nav_team: 'Team', nav_reports: 'Reports', nav_settings: 'Settings',
     search: 'Search cases, clients, NUIT, tasks…', none: 'No results.',
     new: '+ New', kind_client: 'Client', kind_case: 'Case', kind_task: 'Task', kind_deadline: 'Deadline or hearing', kind_doc: 'Document', kind_invoice: 'Invoice',
     out: 'Sign out', demo: 'Demo mode', cloud: 'Cloud', demo_short: 'Demo', open_menu: 'Open menu', close_menu: 'Close menu',

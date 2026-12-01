@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   PARTY_LABEL, clientDossier, formatDate, formatDateTime, formatMZN, formatNUIT, invoiceStatus, useDb,
 } from '@adv/shared';
 import { Badge, Empty, PageHeader, caseTone, invoiceTone } from '../components/ui';
 import ClientProvision from '../components/ClientProvision';
-import { caseStatusSections } from '../caseStatusReport';
+import { caseStatusSections, caseStatusView } from '../caseStatusReport';
 import { exportExcel, exportPdf, type DocLang, type DocSection } from '../exportDoc';
 import { useI18n } from '../i18n';
 
@@ -12,11 +13,21 @@ export default function ClientReport() {
   const { clientId = '' } = useParams();
   const db = useDb();
   const { lang } = useI18n();
+  const [sheetLang, setSheetLang] = useState<DocLang>(lang === 'en' ? 'en' : 'pt');
   const report = clientDossier(db, clientId);
   if (!report) return <Empty text="Cliente não encontrado." />;
   const { client, cases, events, invoices, documents, timeline, owedTotal, paidTotal } = report;
   const lawyer = (ids: string[]) => ids.map((id) => db.members.find((m) => m.id === id)?.name).filter(Boolean).join(', ') || '—';
   const title = `Dossier · ${client.name}`;
+  const sheet = caseStatusView(db, client, sheetLang);
+  const cells = (row: { ord: number; ref: string; parties: string; value: string; type: string; status: string; next: string; obs: string }) =>
+    [row.ord, row.ref, row.parties, row.value, row.type, row.status, row.next, row.obs];
+  async function openStatus(docLang: DocLang) {
+    setSheetLang(docLang);
+    const ready = caseStatusSections(db, client, docLang);
+    const opened = await exportPdf(ready.title, ready.sections, docLang);
+    if (!opened) window.print();
+  }
   const sections = (): DocSection[] => [
     { heading: 'Identificação', rows: [['Campo', 'Valor'], ['Nome', client.name], ['NUIT', formatNUIT(client.nuit)], ['Tipo', client.type === 'singular' ? 'Pessoa singular' : 'Pessoa coletiva'], ['Telefone', client.phone ?? ''], ['E-mail', client.email ?? ''], ['Província', client.province ?? ''], ['Cidade', client.city ?? ''], ['Morada', client.address ?? ''], ['Já pago (MZN)', paidTotal], ['Em dívida (MZN)', owedTotal]] },
     { heading: 'Processos', rows: [['Número', 'Estado', 'Tribunal', 'Área', 'Aberto', 'Valor (MZN)', 'Advogado', 'Dever do cliente', 'Dever do advogado'], ...cases.map((c) => [c.number, c.status, c.court, c.area, formatDate(c.openedAt), c.value, lawyer(c.lawyerIds), c.clientDuty ?? '', c.lawyerDuty ?? ''])] },
@@ -28,19 +39,44 @@ export default function ClientReport() {
 
   return (
     <article className="report">
+      <div className="no-print">
       <PageHeader title={`Relatório · ${client.name}`} subtitle={`Extraído em ${formatDateTime(new Date().toISOString())} · Moreira Rêgo Advogado`}
-        actions={<div className="no-print row gap">
+        actions={<div className="row gap wrap">
           <Link className="btn ghost" to="/clientes">{lang === 'en' ? 'Back' : 'Voltar'}</Link>
-          <button className="btn ghost" onClick={() => exportPdf(title, sections())}>PDF</button>
-          <button className="btn" onClick={() => exportExcel(`dossier-${client.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.xls`, title, sections())}>Excel</button>
-          <button className="btn ghost" onClick={() => { const r = caseStatusSections(db, client, 'pt'); void exportPdf(r.title, r.sections, 'pt'); }}>Pendentes PT</button>
-          <button className="btn ghost" onClick={() => { const r = caseStatusSections(db, client, 'en'); void exportPdf(r.title, r.sections, 'en'); }}>Pending EN</button>
-          <button className="btn" onClick={() => { const docLang: DocLang = lang; const r = caseStatusSections(db, client, docLang); void exportExcel(`pendentes-${client.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.xls`, r.title, r.sections, docLang); }}>Excel {lang === 'en' ? 'pending' : 'pendentes'}</button>
+          <button className="btn" onClick={() => void openStatus('pt')}>Tabela PT</button>
+          <button className="btn" onClick={() => void openStatus('en')}>Table EN</button>
+          <button className="btn ghost" onClick={() => { const docLang: DocLang = sheetLang; const r = caseStatusSections(db, client, docLang); void exportExcel(`pendentes-${client.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.xls`, r.title, r.sections, docLang); }}>Excel</button>
+          <button className="btn ghost" onClick={() => void exportPdf(title, sections())}>{lang === 'en' ? 'Full dossier' : 'Dossier completo'}</button>
         </div>} />
-      <header className="letterhead">
-        <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Moreira Rêgo" />
-        <div><strong>Moreira Rêgo Advogado</strong><div className="muted">Beira, Moçambique · {client.name}</div></div>
-      </header>
+      </div>
+      <section className="case-sheet">
+        <header className="letterhead">
+          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Moreira Rêgo" />
+          <div>
+            <strong>Moreira Rêgo Advogado</strong>
+            <div className="muted">Beira, Moçambique</div>
+            <div>{client.name}</div>
+            <h2>{sheet.pendingLabel}</h2>
+          </div>
+        </header>
+        <div className="case-scroll">
+          <table>
+            <colgroup>{[6, 14, 16, 13, 12, 12, 15, 12].map((n, i) => <col key={`${n}-${i}`} style={{ width: `${n}%` }} />)}</colgroup>
+            <thead><tr>{sheet.heads.map((head) => <th key={head}>{head}</th>)}</tr></thead>
+            <tbody>
+              {sheet.groups.length === 0 ? <tr><td colSpan={8}>{sheetLang === 'en' ? 'This client has no pending cases.' : 'Este cliente não tem processos pendentes.'}</td></tr> : sheet.groups.flatMap((group) => [
+                <tr key={group.court}><td className="banner" colSpan={8}>{group.court}</td></tr>,
+                ...group.rows.map((row) => (
+                  <tr key={`${group.court}-${row.ord}-${row.ref}`}>
+                    {cells(row).map((cell, i) => <td key={sheet.heads[i]} className={i === 0 ? 'ord' : i === 3 ? 'money' : undefined}>{cell}</td>)}
+                  </tr>
+                )),
+              ])}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <div className="no-print">
       <section className="card">
         <h3>Identificação</h3>
         <p>NUIT {formatNUIT(client.nuit)} · {client.type === 'singular' ? 'Pessoa singular' : 'Pessoa coletiva'}</p>
@@ -94,6 +130,7 @@ export default function ClientReport() {
         <h3>Documentos ({documents.length})</h3>
         {documents.length === 0 ? <Empty text="Sem documentos." /> : documents.map((d) => <div className="list-item" key={d.id}><span>{d.name}</span><Badge>{d.category}</Badge></div>)}
       </section>
+      </div>
     </article>
   );
 }

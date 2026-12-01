@@ -16,6 +16,7 @@ const Team = lazy(() => import('./pages/Team'));
 const Reports = lazy(() => import('./pages/Reports'));
 const Settings = lazy(() => import('./pages/Settings'));
 const ClientReport = lazy(() => import('./pages/ClientReport'));
+const Provision = lazy(() => import('./pages/Provision'));
 
 function Guard({ res, children }: { res: Resource; children: ReactElement }) {
   const can = usePermission();
@@ -53,6 +54,7 @@ export default function App() {
         <Route path="calendario" element={<Later><Guard res="calendar"><CalendarPage /></Guard></Later>} />
         <Route path="documentos" element={<Later><Guard res="documents"><Documents /></Guard></Later>} />
         <Route path="financeiro" element={<Later><Guard res="finance"><Finance /></Guard></Later>} />
+        <Route path="provisao" element={<Later><Guard res="provision"><Provision /></Guard></Later>} />
         <Route path="equipa" element={<Later><Guard res="team"><Team /></Guard></Later>} />
         <Route path="relatorios" element={<Later><Guard res="reports"><Reports /></Guard></Later>} />
         <Route path="configuracoes" element={<Later><Settings /></Later>} />

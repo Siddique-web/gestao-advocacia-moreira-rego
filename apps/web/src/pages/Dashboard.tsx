@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { Link } from 'react-router-dom';
 import {
   URGENCY_LABEL, dashboardMetrics, formatCompactMZN, formatDate, formatMZN, formatTime,
-  invoiceStatus, periodRange, useDb, usePermission, type PeriodPreset,
+  invoiceStatus, periodRange, provisionTotals, useDb, usePermission, type PeriodPreset,
 } from '@adv/shared';
 import { Badge, CHART_COLORS, Card, Empty, urgencyTone } from '../components/ui';
 import { useI18n } from '../i18n';
@@ -152,6 +152,15 @@ export default function Dashboard() {
         </Card>
       </div>
 
+      {can('provision') && (
+        <Card title={lang === 'en' ? 'Client provision' : 'Provisão dos clientes'} actions={<Link to="/provisao" className="btn ghost small">{lang === 'en' ? 'Record' : 'Registar'}</Link>}>
+          <div className="grid g3">
+            <div className="stat"><div className="stat-label">{lang === 'en' ? 'Paid in' : 'Disponibilizado'}</div><div className="stat-value">{formatMZN(provisionTotals(db.provisionMoves).deposited)}</div></div>
+            <div className="stat"><div className="stat-label">{lang === 'en' ? 'Used' : 'Usado'}</div><div className="stat-value">{formatMZN(provisionTotals(db.provisionMoves).used)}</div></div>
+            <div className="stat"><div className="stat-label">{lang === 'en' ? 'Owed to the firm' : 'Devido à empresa'}</div><div className="stat-value">{formatMZN(provisionTotals(db.provisionMoves).toRepay)}</div></div>
+          </div>
+        </Card>
+      )}
       <Card title="Clientes por província">
         {provinces.length === 0 ? <Empty text="Sem clientes." /> : (
           <div className="table-wrap"><table className="cards">

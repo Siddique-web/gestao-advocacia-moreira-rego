@@ -10,6 +10,33 @@ const PURPOSE = {
   en: { copias: 'Copies', deslocamento: 'Travel', outro: 'Other' },
 };
 
+export function officeProvisionSections(db: Database, lang: DocLang): { title: string; sections: DocSection[] } {
+  const en = lang === 'en';
+  const head = en
+    ? ['Client', 'Made available', 'Used', 'Still from the client', 'Firm added', 'Repaid', 'Still owes the firm']
+    : ['Cliente', 'Disponibilizou', 'Usado', 'Ainda do cliente', 'Empresa acrescentou', 'Reembolsou', 'Ainda deve à empresa'];
+  const rows = db.clients.slice().sort((a, b) => a.name.localeCompare(b.name)).map((client) => {
+    const totals = provisionTotals(db.provisionMoves.filter((m) => m.clientId === client.id));
+    return [client.name, formatMZN(totals.deposited), formatMZN(totals.used), formatMZN(totals.clientLeft), formatMZN(totals.advanced), formatMZN(totals.repaid), formatMZN(totals.toRepay)];
+  });
+  const caseNo = (id?: string) => db.cases.find((c) => c.id === id)?.number ?? '';
+  const who = (id?: string) => db.clients.find((c) => c.id === id)?.name ?? '';
+  const author = (id?: string) => db.members.find((m) => m.id === id)?.name ?? '';
+  const lineHead = en
+    ? ['Date', 'Client', 'Movement', 'Purpose', 'Case', 'Amount', 'What it was for', 'Recorded by']
+    : ['Data', 'Cliente', 'Movimento', 'Finalidade', 'Processo', 'Valor', 'Para quê', 'Registado por'];
+  const lines = db.provisionMoves.slice().sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).map((move) => [
+    formatDate(move.date), who(move.clientId), KIND[lang][move.kind], move.purpose ? PURPOSE[lang][move.purpose] : '', caseNo(move.caseId), formatMZN(move.amount), move.note ?? '', author(move.authorId),
+  ]);
+  return {
+    title: en ? 'Client provision book' : 'Livro da provisão dos clientes',
+    sections: [
+      { heading: en ? 'Balance by client' : 'Saldo por cliente', rows: [head, ...rows] },
+      { heading: en ? 'Every movement' : 'Todos os movimentos', rows: [lineHead, ...lines] },
+    ],
+  };
+}
+
 export function provisionSections(db: Database, client: Client, lang: DocLang): { title: string; sections: DocSection[] } {
   const en = lang === 'en';
   const moves = db.provisionMoves.filter((m) => m.clientId === client.id).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));

@@ -13,6 +13,7 @@ const NAV: { to: string; label: CopyKey; res: Resource; icon: string }[] = [
   { to: '/calendario', label: 'nav_calendar', res: 'calendar', icon: 'M5 5h14v16H5zM8 3v4M16 3v4M5 10h14' },
   { to: '/documentos', label: 'nav_documents', res: 'documents', icon: 'M7 3h7l5 5v13H7zM14 3v5h5' },
   { to: '/financeiro', label: 'nav_finance', res: 'finance', icon: 'M12 3v18M16 7H9.5a2.5 2.5 0 0 0 0 5h5a2.5 2.5 0 0 1 0 5H8' },
+  { to: '/provisao', label: 'nav_provision', res: 'provision', icon: 'M3 7h18v12H3zM3 11h18M7 15h4' },
   { to: '/equipa', label: 'nav_team', res: 'team', icon: 'M16 21v-2a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v2M9.5 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM20 8a2.5 2.5 0 1 0 0-5M21 21v-2a3 3 0 0 0-2-2.8' },
   { to: '/relatorios', label: 'nav_reports', res: 'reports', icon: 'M4 19V5M4 19h16M8 16v-5M12 16V8M16 16v-3' },
 ];
