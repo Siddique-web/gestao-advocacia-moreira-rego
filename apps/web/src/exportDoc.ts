@@ -89,11 +89,9 @@ ${paperInner(title, sections, logo, when, lang)}
 </body></html>`;
 }
 
-let printTimer = 0;
 let onPrintKey: ((ev: KeyboardEvent) => void) | null = null;
 
 function closePrintSheet() {
-  window.clearTimeout(printTimer);
   document.getElementById('adv-doc')?.remove();
   document.body.classList.remove('adv-printing');
   if (onPrintKey) window.removeEventListener('keydown', onPrintKey);
@@ -117,14 +115,13 @@ function openPrintSheet(inner: string, lang: DocLang) {
     if (ev.key === 'Escape') closePrintSheet();
   };
   window.addEventListener('keydown', onPrintKey);
-  printTimer = window.setTimeout(print, 80);
 }
 
 function stamp(lang: DocLang) {
   return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'pt-PT', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Maputo' }).format(new Date());
 }
 
-/** Mostra o documento no próprio escritório e abre a caixa de guardar em PDF, sem mudar de página. */
+/** Mostra o documento por cima do escritório. Só imprime quando a pessoa toca em Guardar PDF. */
 export async function exportPdf(title: string, sections: DocSection[], lang: DocLang = 'pt') {
   const inner = paperInner(title, sections, await logoDataUrl(), stamp(lang), lang);
   openPrintSheet(inner, lang);
