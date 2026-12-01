@@ -1,21 +1,15 @@
-/* Sem cache de páginas: só agenda avisos do sistema, mesmo com o separador fechado. */
-const STATIC = 'adv-static-v2';
+/* Só agenda avisos. Não guarda páginas nem ficheiros: um cache antigo impedia o escritório de abrir. */
 self.addEventListener('install', (event) => { event.waitUntil(self.skipWaiting()); });
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== STATIC).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
-});
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin || !url.pathname.includes('/assets/')) return;
-  event.respondWith(caches.open(STATIC).then(async (cache) => {
-    const hit = await cache.match(req);
-    if (hit) return hit;
-    const res = await fetch(req);
-    if (res.ok) void cache.put(req, res.clone());
-    return res;
-  }));
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    const blocked = keys.includes('adv-static-v2');
+    await Promise.all(keys.map((key) => caches.delete(key)));
+    await self.clients.claim();
+    if (!blocked) return;
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    await Promise.all(windows.map((client) => client.navigate?.(client.url)));
+  })());
 });
 
 function show(title, body, tag, when) {

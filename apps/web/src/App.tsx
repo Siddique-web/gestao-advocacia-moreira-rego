@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, type ReactElement } from 'react';
+import { lazy, Suspense, useEffect, type ReactElement } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAppState, usePermission, useStore, type Resource } from '@adv/shared';
 import Layout from './components/Layout';
@@ -29,7 +29,6 @@ export default function App() {
   const store = useStore();
   const { status } = useAppState();
   useEffect(() => { void store.init(); }, [store]);
-  useLayoutEffect(() => { document.getElementById('boot')?.remove(); }, []);
 
   if (status === 'loading') {
     return (
