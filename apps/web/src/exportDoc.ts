@@ -1,6 +1,7 @@
 /** Documentos com o logótipo no canto superior esquerdo: PDF (impressão) e Excel. */
 
-export type DocSection = { heading: string; rows: (string | number)[][] };
+export type DocLang = 'pt' | 'en';
+export type DocSection = { heading: string; rows: (string | number)[][]; html?: string };
 
 const FIRM = 'Moreira Rêgo Advogado';
 const PLACE = 'Beira, Moçambique';
@@ -25,26 +26,26 @@ function esc(v: string | number) {
   return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function table(rows: (string | number)[][]) {
-  if (rows.length === 0) return '<p class="empty">Sem dados.</p>';
+function table(rows: (string | number)[][], lang: DocLang) {
+  if (rows.length === 0) return `<p class="empty">${lang === 'en' ? 'No data.' : 'Sem dados.'}</p>`;
   const [head, ...body] = rows;
   const th = head.map((c) => `<th>${esc(c)}</th>`).join('');
   const tr = body.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
   return `<table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`;
 }
 
-function documentHtml(title: string, sections: DocSection[], logo: string, when: string) {
-  const blocks = sections.map((s) => `<h2>${esc(s.heading)}</h2>${table(s.rows)}`).join('');
+function documentHtml(title: string, sections: DocSection[], logo: string, when: string, lang: DocLang) {
+  const blocks = sections.map((s) => `<h2>${esc(s.heading)}</h2>${s.html ?? table(s.rows, lang)}`).join('');
   const mark = logo
     ? `<img src="${logo}" alt="Moreira Rêgo" width="64" height="64" />`
     : `<div class="mark">MR</div>`;
-  return `<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8" />
+  return `<!DOCTYPE html><html lang="${lang === 'en' ? 'en' : 'pt-MZ'}"><head><meta charset="utf-8" />
 <title>${esc(title)} · ${FIRM}</title>
 <style>
   @page { margin: 16mm; }
   body { font-family: "Segoe UI", Calibri, sans-serif; color: #1c1730; margin: 0; }
-  .head { display: flex; align-items: center; gap: 14px; border-bottom: 2px solid #811F36; padding-bottom: 12px; margin-bottom: 18px; }
-  img, .mark { width: 64px; height: 64px; object-fit: contain; background: #fff; }
+  .head { display: flex; align-items: flex-start; gap: 14px; border-bottom: 2px solid #811F36; padding-bottom: 12px; margin-bottom: 18px; }
+  img, .mark { width: 64px; height: 64px; object-fit: contain; background: #fff; flex: 0 0 64px; }
   .mark { display: grid; place-items: center; color: #811F36; font-weight: 800; border: 1px solid #811F36; }
   h1 { font-size: 18px; margin: 0; color: #811F36; }
   .place { margin: 2px 0 0; color: #5e596c; font-size: 12px; }
@@ -54,6 +55,7 @@ function documentHtml(title: string, sections: DocSection[], logo: string, when:
   th, td { border: 1px solid #e4e0ea; padding: 6px 8px; text-align: left; vertical-align: top; }
   th { background: #f7f2f4; color: #811F36; }
   tr:nth-child(even) td { background: #faf9fb; }
+  td.banner { background: #811F36 !important; color: #fff; font-weight: 700; text-align: center; letter-spacing: .04em; }
   .empty { color: #5e596c; font-size: 12px; }
 </style></head><body>
 <header class="head">${mark}<div><h1>${FIRM}</h1><p class="place">${PLACE}</p><p class="doc-title">${esc(title)}</p><p class="place">${esc(when)}</p></div></header>
@@ -61,12 +63,12 @@ ${blocks}
 </body></html>`;
 }
 
-function stamp() {
-  return new Intl.DateTimeFormat('pt-PT', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Maputo' }).format(new Date());
+function stamp(lang: DocLang) {
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'pt-PT', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Maputo' }).format(new Date());
 }
 
-export async function exportPdf(title: string, sections: DocSection[]) {
-  const html = documentHtml(title, sections, await logoDataUrl(), stamp());
+export async function exportPdf(title: string, sections: DocSection[], lang: DocLang = 'pt') {
+  const html = documentHtml(title, sections, await logoDataUrl(), stamp(lang), lang);
   const frame = document.createElement('iframe');
   frame.setAttribute('title', title);
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
@@ -83,8 +85,8 @@ export async function exportPdf(title: string, sections: DocSection[]) {
   }, 250);
 }
 
-export async function exportExcel(filename: string, title: string, sections: DocSection[]) {
-  const html = documentHtml(title, sections, await logoDataUrl(), stamp());
+export async function exportExcel(filename: string, title: string, sections: DocSection[], lang: DocLang = 'pt') {
+  const html = documentHtml(title, sections, await logoDataUrl(), stamp(lang), lang);
   const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

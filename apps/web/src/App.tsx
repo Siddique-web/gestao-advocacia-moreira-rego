@@ -4,6 +4,7 @@ import { useAppState, usePermission, useStore, type Resource } from '@adv/shared
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
+import { useI18n } from './i18n';
 
 const Clients = lazy(() => import('./pages/Clients'));
 const Cases = lazy(() => import('./pages/Cases'));
@@ -22,7 +23,8 @@ function Guard({ res, children }: { res: Resource; children: ReactElement }) {
 }
 
 function Later({ children }: { children: ReactElement }) {
-  return <Suspense fallback={<p className="muted">A abrir…</p>}>{children}</Suspense>;
+  const { t } = useI18n();
+  return <Suspense fallback={<p className="muted">{t('opening')}</p>}>{children}</Suspense>;
 }
 
 export default function App() {
@@ -30,11 +32,12 @@ export default function App() {
   const { status } = useAppState();
   useEffect(() => { void store.init(); }, [store]);
 
+  const { t } = useI18n();
   if (status === 'loading') {
     return (
       <div className="splash">
         <img src="/logo.png" alt="Moreira Rêgo Advogado" />
-        <span>A carregar…</span>
+        <span>{t('loading')}</span>
       </div>
     );
   }

@@ -5,6 +5,7 @@ import {
   invoiceStatus, periodRange, useDb, usePermission, type PeriodPreset,
 } from '@adv/shared';
 import { Badge, CHART_COLORS, Card, Empty, urgencyTone } from '../components/ui';
+import { useI18n } from '../i18n';
 
 const RevenueChart = lazy(() => import('./DashboardCharts').then((m) => ({ default: m.RevenueChart })));
 const RingChart = lazy(() => import('./DashboardCharts').then((m) => ({ default: m.RingChart })));
@@ -34,6 +35,7 @@ function Rank({ rows }: { rows: { name: string; value: number }[] }) {
 export default function Dashboard() {
   const db = useDb();
   const can = usePermission();
+  const { t, lang } = useI18n();
   const [period, setPeriod] = useState<PeriodPreset>('30d');
   const m = useMemo(() => dashboardMetrics(db, periodRange(period)), [db, period]);
   const [updated, setUpdated] = useState(new Date());
@@ -79,8 +81,8 @@ export default function Dashboard() {
     <>
       <div className="stats-head">
         <div>
-          <h1>Estatísticas do escritório</h1>
-          <p className="muted">Moreira Rêgo · Beira · atualizado às {updated.toTimeString().slice(0, 5)}</p>
+          <h1>{t('dash')}</h1>
+          <p className="muted">Moreira Rêgo · Beira · {lang === 'en' ? 'updated at' : 'atualizado às'} {updated.toTimeString().slice(0, 5)}</p>
         </div>
         <div className="pills">
           {PILLS.map((p) => (

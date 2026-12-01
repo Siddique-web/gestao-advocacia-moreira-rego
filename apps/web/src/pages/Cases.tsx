@@ -5,13 +5,15 @@ import {
   type Case,
 } from '@adv/shared';
 import { Badge, Card, Empty, Field, Input, Modal, PageHeader, caseTone, useAsync, useDraft } from '../components/ui';
+import { useI18n } from '../i18n';
 const CaseImport = lazy(() => import('./CaseImport'));
 
 const blank = (): Partial<Case> => ({ area: 'Cível', status: 'Aberto', lawyerIds: [], value: 0, openedAt: todayISO(), number: '', court: '' });
 
 export default function Cases() {
   const db = useDb(); const store = useStore(); const can = usePermission();
-  const [q, setQ] = useState(''); const [status, setStatus] = useState(''); const [area, setArea] = useState('');
+  const [q, setQ] = useState(''); const [status, setStatus] = useState(''); const [area, setArea] = useState(''); const [clientId, setClientId] = useState('');
+  const { t } = useI18n();
   const [edit, setEdit] = useState<Partial<Case> | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [viewId, setViewId] = useState<string | null>(null);
@@ -21,24 +23,25 @@ export default function Cases() {
 
   const list = useMemo(() => {
     const n = normalize(q);
-    return db.cases.filter((c) => (!status || c.status === status) && (!area || c.area === area) &&
+    return db.cases.filter((c) => (!status || c.status === status) && (!area || c.area === area) && (!clientId || c.clientId === clientId) &&
       (!n || [c.number, c.court, c.judge, clientName(c.clientId)].some((v) => normalize(v).includes(n))))
       .sort((a, b) => b.openedAt.localeCompare(a.openedAt));
-  }, [db.cases, db.clients, q, status, area]);
+  }, [db.cases, db.clients, q, status, area, clientId]);
 
   const view = db.cases.find((c) => c.id === viewId);
 
   return (
     <>
-      <PageHeader title="Casos e processos" subtitle={`${db.cases.filter((c) => c.status !== 'Encerrado').length} ativos · ${db.cases.length} no total`}
+      <PageHeader title={t('cases_title')} subtitle={`${db.cases.filter((c) => c.status !== 'Encerrado').length} ${t('cases_sub')} · ${db.cases.length} ${t('cases_total')}`}
         actions={can('cases', 'create') && <>
-          <button className="btn ghost" onClick={() => setImportOpen(true)}>Importar</button>
-          <button className="btn" onClick={() => setEdit(blank())}>+ Novo caso</button>
+          <button className="btn ghost" onClick={() => setImportOpen(true)}>{t('import')}</button>
+          <button className="btn" onClick={() => setEdit(blank())}>{t('new_case')}</button>
         </>} />
       <div className="toolbar">
-        <Input placeholder="Pesquisar nº, tribunal, juiz ou cliente…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="input" style={{ maxWidth: 170 }} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Todos os estados</option>{CASE_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
-        <select className="input" style={{ maxWidth: 200 }} value={area} onChange={(e) => setArea(e.target.value)}><option value="">Todas as áreas</option>{AREAS.map((s) => <option key={s}>{s}</option>)}</select>
+        <Input placeholder={t('cases_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+        <select className="input" style={{ maxWidth: 220 }} value={clientId} onChange={(e) => setClientId(e.target.value)}><option value="">{t('all_clients')}</option>{db.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+        <select className="input" style={{ maxWidth: 170 }} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{t('all_status')}</option>{CASE_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+        <select className="input" style={{ maxWidth: 200 }} value={area} onChange={(e) => setArea(e.target.value)}><option value="">{t('all_areas')}</option>{AREAS.map((s) => <option key={s}>{s}</option>)}</select>
       </div>
       <Card>
         {list.length === 0 ? <Empty text="Nenhum caso encontrado." /> : (

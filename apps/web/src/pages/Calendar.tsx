@@ -4,6 +4,7 @@ import {
   urgencyOf, URGENCY_LABEL, useDb, usePermission, useStore, formatDate, type CalendarEvent,
 } from '@adv/shared';
 import { Badge, Card, Empty, Field, Input, Modal, PageHeader, priorityTone, urgencyTone, useAsync, useDraft } from '../components/ui';
+import { useI18n } from '../i18n';
 
 const MONTHS_LONG = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
@@ -15,7 +16,7 @@ function weekdayLong(iso: string) {
 }
 
 export default function CalendarPage() {
-  const db = useDb(); const store = useStore(); const can = usePermission();
+  const db = useDb(); const store = useStore(); const can = usePermission(); const { t } = useI18n();
   const [cursor, setCursor] = useState(todayISO().slice(0, 7));
   const [sel, setSel] = useState(todayISO());
   function choose(day: string) { setSel(day); }
@@ -32,8 +33,8 @@ export default function CalendarPage() {
 
   return (
     <>
-      <PageHeader title="Calendário e prazos" subtitle="Audiências, prazos e reuniões"
-        actions={can('calendar', 'create') && <button className="btn" onClick={() => setEdit({ type: 'Pronúncia', priority: 'Alta', startAt: fromLocalInput(`${sel}T09:00`), done: false, alertDays: 5, party: 'advogado', assigneeId: store.getState().session?.id })}>+ Novo evento</button>} />
+      <PageHeader title={t('cal_title')} subtitle={t('cal_sub')}
+        actions={can('calendar', 'create') && <button className="btn" onClick={() => setEdit({ type: 'Pronúncia', priority: 'Alta', startAt: fromLocalInput(`${sel}T09:00`), done: false, alertDays: 5, alertOn: [5, 1], party: 'advogado', assigneeId: store.getState().session?.id })}>+ Novo evento</button>} />
       <div className="cal-layout">
         <Card>
           <div className="cal-nav">
@@ -106,7 +107,7 @@ function EventRow({ e, onEdit, onToggle, can, showDate }: { e: CalendarEvent; on
 }
 
 function EventForm({ initial, onClose }: { initial: Partial<CalendarEvent>; onClose: () => void }) {
-  const db = useDb(); const store = useStore(); const can = usePermission();
+  const db = useDb(); const store = useStore(); const can = usePermission(); const { t } = useI18n();
   const [d, set] = useDraft<Partial<CalendarEvent>>(initial);
   const [e1, setE1] = useState('');
   const { busy, error, run } = useAsync();
@@ -122,7 +123,20 @@ function EventForm({ initial, onClose }: { initial: Partial<CalendarEvent>; onCl
         <Field label="Tipo"><select className="input" value={d.type} onChange={(e) => set('type', e.target.value as CalendarEvent['type'])}>{EVENT_TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
         <Field label="Prioridade"><select className="input" value={d.priority} onChange={(e) => set('priority', e.target.value as CalendarEvent['priority'])}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select></Field>
         <Field label="Quem tem de cumprir"><select className="input" value={d.party ?? 'advogado'} onChange={(e) => set('party', e.target.value as CalendarEvent['party'])}>{PARTIES.map((p) => <option key={p} value={p}>{PARTY_LABEL[p]}</option>)}</select></Field>
-        <Field label="Alertar faltando (dias)"><select className="input" value={d.alertDays ?? 5} onChange={(e) => set('alertDays', Number(e.target.value))}>{ALERT_DAY_CHOICES.map((n) => <option key={n} value={n}>{n} {n === 1 ? 'dia' : 'dias'}</option>)}</select></Field>
+        <Field label={t('alert_when')} span>
+          <div className="day-picks">
+            {ALERT_DAY_CHOICES.map((n) => {
+              const picked = d.alertOn ?? (d.alertDays ? [d.alertDays] : [5]);
+              const on = picked.includes(n);
+              return <label key={n}><input type="checkbox" checked={on} onChange={() => {
+                const next = on ? picked.filter((x) => x !== n) : [...picked, n];
+                const safe = next.length ? next : [n];
+                set('alertOn', safe);
+                set('alertDays', Math.max(...safe));
+              }} />{n} {n === 1 ? t('day') : t('days')}</label>;
+            })}
+          </div>
+        </Field>
         {d.type === 'Custo' && <Field label="Valor a cumprir (MZN)" span><Input inputMode="decimal" value={d.amount != null ? String(d.amount) : ''} onChange={(e) => set('amount', e.target.value ? Number(e.target.value.replace(',', '.')) : undefined)} /></Field>}
         <Field label="Data e hora (Beira)"><Input type="datetime-local" value={toLocalInput(d.startAt)} onChange={(e) => e.target.value && set('startAt', fromLocalInput(e.target.value))} /></Field>
         <Field label="Local"><Input value={d.location ?? ''} onChange={(e) => set('location', e.target.value)} /></Field>

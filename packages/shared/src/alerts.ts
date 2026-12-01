@@ -6,7 +6,8 @@ import { invoiceStatus } from './selectors';
 export const DEFAULT_ALERT_DAYS = 5;
 export const ALERT_DAY_CHOICES = [1, 2, 3, 5, 7, 10, 15, 30] as const;
 
-export type AlertKind = 'pronuncia' | 'prazo' | 'audiencia' | 'custo' | 'divida' | 'tarefa';
+export type AlertKind = 'pronuncia' | 'prazo' | 'audiencia' | 'custo' | 'divida' | 'tarefa' | 'reacao';
+export type AlertLang = 'pt' | 'en';
 
 export interface OfficeAlert {
   id: string;
@@ -27,41 +28,72 @@ export function chosenDays(n: number | undefined, fallback = DEFAULT_ALERT_DAYS)
   return Math.min(60, Math.max(1, Math.round(v)));
 }
 
-const KIND_LEAD: Record<string, string> = {
-  pronuncia: 'Pronúncia no tribunal',
-  prazo: 'Prazo',
-  audiencia: 'Audiência',
-  custo: 'Custo por cumprir',
-  divida: 'Cliente em dívida',
-  tarefa: 'Tarefa',
-};
-
-function whenText(days: number) {
-  if (days < 0) return `${Math.abs(days)} dia(s) em atraso`;
-  if (days === 0) return 'é hoje';
-  if (days === 1) return 'falta 1 dia';
-  return `faltam ${days} dias`;
+function fallbackList(fallback: number | number[] | undefined): number[] {
+  const raw = fallback == null ? [DEFAULT_ALERT_DAYS] : Array.isArray(fallback) ? fallback : [fallback];
+  const list = [...new Set(raw.map((n) => chosenDays(Number(n))))].sort((a, b) => b - a);
+  return list.length ? list : [DEFAULT_ALERT_DAYS];
 }
 
-export function officeAlerts(db: Database, fallbackDays = DEFAULT_ALERT_DAYS): OfficeAlert[] {
+/** Dias em que o evento deve avisar. O evento pode ter a sua própria lista. */
+export function eventLeads(alertOn: number[] | undefined, alertDays: number | undefined, fallback: number | number[] | undefined): number[] {
+  if (alertOn?.length) return [...new Set(alertOn.map((n) => chosenDays(n)))].sort((a, b) => b - a);
+  if (alertDays) return [chosenDays(alertDays)];
+  return fallbackList(fallback);
+}
+
+function hitsDay(days: number, leads: number[]) {
+  return days <= 0 || leads.includes(days);
+}
+
+const COPY = {
+  pt: {
+    pronuncia: 'Pronúncia no tribunal', prazo: 'Prazo', audiencia: 'Audiência', custo: 'Custo por cumprir',
+    divida: 'Cliente em dívida', tarefa: 'Tarefa', reacao: 'Expediente para reagir',
+    who: 'Responsável', lawyer: 'Advogado responsável', process: 'Processo', client: 'Cliente', value: 'Valor',
+    fine: 'Sem resposta a tempo há risco de multa.', react: 'Reaja dentro do prazo.', due: 'vence',
+    late: (n: number) => `${n} dia(s) em atraso`, today: 'é hoje', one: 'falta 1 dia', many: (n: number) => `faltam ${n} dias`,
+    owes: 'deve', taskLine: 'Tarefa', invoice: 'Fatura',
+  },
+  en: {
+    pronuncia: 'Court filing', prazo: 'Deadline', audiencia: 'Hearing', custo: 'Cost to settle',
+    divida: 'Client debt', tarefa: 'Task', reacao: 'Deadline to react',
+    who: 'Responsible', lawyer: 'Responsible lawyer', process: 'Case', client: 'Client', value: 'Amount',
+    fine: 'A late filing can draw a fine.', react: 'React before the deadline.', due: 'due',
+    late: (n: number) => `${n} day(s) overdue`, today: 'is today', one: '1 day left', many: (n: number) => `${n} days left`,
+    owes: 'owes', taskLine: 'Task', invoice: 'Invoice',
+  },
+};
+
+function whenText(days: number, lang: AlertLang) {
+  const c = COPY[lang];
+  if (days < 0) return c.late(Math.abs(days));
+  if (days === 0) return c.today;
+  if (days === 1) return c.one;
+  return c.many(days);
+}
+
+export function officeAlerts(db: Database, fallbackDays: number | number[] = DEFAULT_ALERT_DAYS, lang: AlertLang = 'pt'): OfficeAlert[] {
   const out: OfficeAlert[] = [];
+  const copy = COPY[lang];
+  const leads = fallbackList(fallbackDays);
   const clientName = (id?: string) => db.clients.find((c) => c.id === id)?.name;
   const caseNumber = (id?: string) => db.cases.find((c) => c.id === id)?.number;
 
   for (const e of db.events) {
     if (e.done || e.type === 'Reunião') continue;
-    const lead = chosenDays(e.alertDays, fallbackDays);
     const days = daysUntil(e.startAt);
-    if (days > lead) continue;
-    const kind: AlertKind = e.type === 'Pronúncia' ? 'pronuncia' : e.type === 'Custo' ? 'custo' : e.type === 'Audiência' ? 'audiencia' : 'prazo';
-    const who = e.party ? PARTY_LABEL[e.party] : 'Advogado responsável';
+    const eventDays = eventLeads(e.alertOn, e.alertDays, leads);
+    if (!hitsDay(days, eventDays)) continue;
+    const kind: AlertKind = e.type === 'Reação' ? 'reacao' : e.type === 'Pronúncia' ? 'pronuncia' : e.type === 'Custo' ? 'custo' : e.type === 'Audiência' ? 'audiencia' : 'prazo';
+    const who = e.party ? PARTY_LABEL[e.party] : copy.lawyer;
     const bits = [
-      `${KIND_LEAD[kind]}: ${whenText(days)} (${formatDate(e.startAt)}).`,
-      `Responsável: ${who}.`,
-      caseNumber(e.caseId) ? `Processo ${caseNumber(e.caseId)}.` : '',
-      clientName(e.clientId) ? `Cliente ${clientName(e.clientId)}.` : '',
-      e.amount ? `Valor ${formatMZN(e.amount)}.` : '',
-      e.type === 'Pronúncia' ? 'Sem resposta a tempo há risco de multa.' : '',
+      `${copy[kind]}: ${whenText(days, lang)} (${formatDate(e.startAt)}).`,
+      `${copy.who}: ${who}.`,
+      caseNumber(e.caseId) ? `${copy.process} ${caseNumber(e.caseId)}.` : '',
+      clientName(e.clientId) ? `${copy.client} ${clientName(e.clientId)}.` : '',
+      e.amount ? `${copy.value} ${formatMZN(e.amount)}.` : '',
+      e.type === 'Pronúncia' ? copy.fine : '',
+      e.type === 'Reação' ? copy.react : '',
     ].filter(Boolean);
     out.push({
       id: `e:${e.id}`, kind, title: e.title, body: bits.join(' '), days, due: maputoDate(e.startAt),
@@ -72,11 +104,10 @@ export function officeAlerts(db: Database, fallbackDays = DEFAULT_ALERT_DAYS): O
   for (const t of db.tasks) {
     if (t.status === 'Concluído' || !t.dueDate) continue;
     const days = daysUntil(t.dueDate);
-    const lead = chosenDays(undefined, fallbackDays);
-    if (days > lead) continue;
+    if (!hitsDay(days, leads)) continue;
     out.push({
       id: `t:${t.id}`, kind: 'tarefa', title: t.title,
-      body: `Tarefa: ${whenText(days)} (${formatDate(t.dueDate)}).${caseNumber(t.caseId) ? ` Processo ${caseNumber(t.caseId)}.` : ''}`,
+      body: `${copy.taskLine}: ${whenText(days, lang)} (${formatDate(t.dueDate)}).${caseNumber(t.caseId) ? ` ${copy.process} ${caseNumber(t.caseId)}.` : ''}`,
       days, due: t.dueDate, href: '/tarefas', sound: true, caseId: t.caseId, clientId: t.clientId,
     });
   }
@@ -85,13 +116,12 @@ export function officeAlerts(db: Database, fallbackDays = DEFAULT_ALERT_DAYS): O
     const st = invoiceStatus(i);
     if (st === 'Pago') continue;
     const days = daysUntil(i.dueDate);
-    const lead = chosenDays(undefined, fallbackDays);
-    const name = clientName(i.clientId) ?? 'Cliente';
+    const name = clientName(i.clientId) ?? copy.client;
     out.push({
       id: `i:${i.id}`, kind: 'divida',
-      title: `${name} deve ${formatMZN(i.amount)}`,
-      body: `Fatura ${i.number}: ${st === 'Vencido' ? whenText(days) : whenText(days)} (vence ${formatDate(i.dueDate)}).${caseNumber(i.caseId) ? ` Processo ${caseNumber(i.caseId)}.` : ''}`,
-      days, due: i.dueDate, href: '/financeiro', sound: days <= lead, caseId: i.caseId, clientId: i.clientId,
+      title: `${name} ${copy.owes} ${formatMZN(i.amount)}`,
+      body: `${copy.invoice} ${i.number}: ${whenText(days, lang)} (${copy.due} ${formatDate(i.dueDate)}).${caseNumber(i.caseId) ? ` ${copy.process} ${caseNumber(i.caseId)}.` : ''}`,
+      days, due: i.dueDate, href: '/financeiro', sound: hitsDay(days, leads), caseId: i.caseId, clientId: i.clientId,
     });
   }
 
@@ -107,8 +137,9 @@ export function alertFireDate(due: string, leadDays: number): Date {
 export interface AlertPlan { id: string; title: string; body: string; when: string }
 
 /** Plano para o telemóvel tocar mesmo com a aplicação fechada. */
-export function alertPlan(db: Database, fallbackDays = DEFAULT_ALERT_DAYS): AlertPlan[] {
+export function alertPlan(db: Database, fallbackDays: number | number[] = DEFAULT_ALERT_DAYS): AlertPlan[] {
   const plans: AlertPlan[] = [];
+  const leads = fallbackList(fallbackDays);
   const name = (id?: string) => db.clients.find((c) => c.id === id)?.name;
   const add = (id: string, title: string, body: string, due: string, lead: number) => {
     const when = alertFireDate(due, lead);
@@ -118,17 +149,20 @@ export function alertPlan(db: Database, fallbackDays = DEFAULT_ALERT_DAYS): Aler
   for (const e of db.events) {
     if (e.done || e.type === 'Reunião') continue;
     const who = e.party ? PARTY_LABEL[e.party] : 'Advogado responsável';
-    add(`e:${e.id}`, e.title, `${e.type}. ${who}.${name(e.clientId) ? ` Cliente ${name(e.clientId)}.` : ''} ${e.type === 'Pronúncia' ? 'Evite a multa: pronuncie-se a tempo.' : ''}`, maputoDate(e.startAt), chosenDays(e.alertDays, fallbackDays));
+    const note = e.type === 'Reação' ? 'Expediente para reagir.' : e.type === 'Pronúncia' ? 'Evite a multa: pronuncie-se a tempo.' : '';
+    for (const lead of eventLeads(e.alertOn, e.alertDays, leads)) {
+      add(`e:${e.id}:${lead}`, e.title, `${e.type}. ${who}.${name(e.clientId) ? ` Cliente ${name(e.clientId)}.` : ''} ${note}`, maputoDate(e.startAt), lead);
+    }
   }
   for (const t of db.tasks) {
     if (t.status === 'Concluído' || !t.dueDate) continue;
-    add(`t:${t.id}`, t.title, `Tarefa programada para ${t.dueDate}.`, t.dueDate, chosenDays(undefined, fallbackDays));
+    for (const lead of leads) add(`t:${t.id}:${lead}`, t.title, `Tarefa programada para ${t.dueDate}.`, t.dueDate, lead);
   }
   for (const i of db.invoices) {
     if (invoiceStatus(i) === 'Pago') continue;
-    add(`i:${i.id}`, `${name(i.clientId) ?? 'Cliente'} ainda não pagou`, `Fatura ${i.number}: ${formatMZN(i.amount)}. Não deixe esta dívida esquecida.`, i.dueDate, chosenDays(undefined, fallbackDays));
+    for (const lead of leads) add(`i:${i.id}:${lead}`, `${name(i.clientId) ?? 'Cliente'} ainda não pagou`, `Fatura ${i.number}: ${formatMZN(i.amount)}. Não deixe esta dívida esquecida.`, i.dueDate, lead);
   }
-  return plans.slice(0, 40);
+  return plans.slice(0, 80);
 }
 
 export interface ClientDebt {

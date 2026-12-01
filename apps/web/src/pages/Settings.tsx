@@ -3,6 +3,7 @@ import { ALERT_DAY_CHOICES, REST_CIPHER, REST_ITERATIONS, REST_KDF, REST_SIGNATU
 import { Card, Field, Input, PageHeader, useAsync } from '../components/ui';
 import { provider } from '../provider';
 import { readAlertPrefs, writeAlertPrefs } from '../alertPrefs';
+import { useI18n } from '../i18n';
 
 export default function Settings() {
   const me = useSession()!; const store = useStore();
@@ -10,6 +11,7 @@ export default function Settings() {
   const [avatar, setAvatar] = useState(me.avatarUrl); const [msg, setMsg] = useState('');
   const { busy, error, run, setError } = useAsync();
   const [prefs, setPrefs] = useState(readAlertPrefs);
+  const { t } = useI18n();
 
   function pick(f?: File) {
     if (!f) return;
@@ -25,7 +27,7 @@ export default function Settings() {
 
   return (
     <>
-      <PageHeader title="Configurações e perfil" />
+      <PageHeader title={t('set_title')} />
       <Card title="O meu perfil">
         <form className="form" onSubmit={submit}>
           <div className="span2 row gap"><div className="avatar" style={{ width: 64, height: 64, fontSize: 24 }}>{avatar ? <img src={avatar} alt="" /> : me.name.charAt(0)}</div>
@@ -39,16 +41,23 @@ export default function Settings() {
           <div className="form-actions"><button className="btn" disabled={busy}>Guardar perfil</button></div>
         </form>
       </Card>
-      <Card title="Alertas de prazos e multas">
-        <p className="muted">O aviso toca e aparece nas notificações quando faltarem os dias escolhidos. No telemóvel, depois do início de sessão, o aviso soa mesmo com a aplicação fechada.</p>
+      <Card title={t('alert_title')}>
+        <p className="muted">{t('alert_help')}</p>
         <div className="form" style={{ marginTop: 12 }}>
-          <Field label="Avisar quando faltarem">
-            <select className="input" value={prefs.days} onChange={(e) => { const next = { ...prefs, days: Number(e.target.value) }; setPrefs(next); writeAlertPrefs(next); }}>
-              {ALERT_DAY_CHOICES.map((n) => <option key={n} value={n}>{n} {n === 1 ? 'dia' : 'dias'}</option>)}
-            </select>
+          <Field label={t('alert_when')} span>
+            <div className="day-picks">
+              {ALERT_DAY_CHOICES.map((n) => {
+                const on = prefs.days.includes(n);
+                return <label key={n}><input type="checkbox" checked={on} onChange={() => {
+                  const days = on ? prefs.days.filter((d) => d !== n) : [...prefs.days, n];
+                  const next = { ...prefs, days: days.length ? days : [n] };
+                  setPrefs(next); writeAlertPrefs(next);
+                }} />{n} {n === 1 ? t('day') : t('days')}</label>;
+              })}
+            </div>
           </Field>
-          <Field label="Som do alerta">
-            <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={prefs.sound} onChange={(e) => { const next = { ...prefs, sound: e.target.checked }; setPrefs(next); writeAlertPrefs(next); }} />Tocar um sinal quando houver prazo, custo ou dívida na janela</label>
+          <Field label={t('alert_sound')} span>
+            <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={prefs.sound} onChange={(e) => { const next = { ...prefs, sound: e.target.checked }; setPrefs(next); writeAlertPrefs(next); }} />{t('alert_sound_label')}</label>
           </Field>
         </div>
       </Card>

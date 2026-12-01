@@ -5,11 +5,12 @@ import {
   isValidNUIT, isValidPhoneMZ, normalize, onlyDigits, useDb, usePermission, useStore, type Client,
 } from '@adv/shared';
 import { Badge, Card, Empty, Field, Input, Modal, PageHeader, caseTone, invoiceTone, useAsync, useDraft } from '../components/ui';
+import { useI18n } from '../i18n';
 
 const blank = (): Partial<Client> => ({ type: 'singular', status: 'Ativo', name: '', nuit: '', province: 'Sofala' });
 
 export default function Clients() {
-  const db = useDb(); const store = useStore(); const can = usePermission();
+  const db = useDb(); const store = useStore(); const can = usePermission(); const { t } = useI18n();
   const [q, setQ] = useState(''); const [type, setType] = useState(''); const [status, setStatus] = useState('');
   const [edit, setEdit] = useState<Partial<Client> | null>(null);
   const [view, setView] = useState<Client | null>(null);
@@ -24,7 +25,7 @@ export default function Clients() {
 
   return (
     <>
-      <PageHeader title="Clientes" subtitle={`${db.clients.length} clientes em carteira`}
+      <PageHeader title={t('clients_title')} subtitle={`${db.clients.length} ${t('clients_sub')}`}
         actions={can('clients', 'create') && <button className="btn" onClick={() => setEdit(blank())}>+ Novo cliente</button>} />
       <div className="toolbar">
         <Input placeholder="Pesquisar nome, NUIT, telefone ou e-mail…" value={q} onChange={(e) => setQ(e.target.value)} />

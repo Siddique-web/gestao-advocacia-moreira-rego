@@ -1,25 +1,39 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { ACTIVE_STATUSES, ROLES, ROLE_LABEL, caseLoad, isValidEmail, isValidPhoneMZ, useDb, usePermission, useStore, type Member } from '@adv/shared';
 import { Badge, Card, Field, Input, Modal, PageHeader, useAsync, useDraft } from '../components/ui';
+import { exportExcel, exportPdf } from '../exportDoc';
+import { useI18n } from '../i18n';
+import { staffSections } from '../staffReport';
 
 export default function Team() {
-  const db = useDb(); const store = useStore(); const can = usePermission();
+  const db = useDb(); const store = useStore(); const can = usePermission(); const { t, lang } = useI18n();
   const load = useMemo(() => caseLoad(db), [db]);
+  const send = (kind: 'pdf' | 'xls', id?: string) => {
+    const report = staffSections(db, lang, id);
+    const file = id ? `desempenho-${id}` : 'desempenho-equipa';
+    if (kind === 'pdf') void exportPdf(report.title, report.sections, lang);
+    else void exportExcel(`${file}.xls`, report.title, report.sections, lang);
+  };
   const [edit, setEdit] = useState<Partial<Member> | null>(null);
   const demo = store.provider.mode === 'demo';
   return (
     <>
-      <PageHeader title="Equipa" subtitle="Membros, papéis e carga de trabalho"
-        actions={can('team', 'create') && demo && <button className="btn" onClick={() => setEdit({ role: 'advogado', status: 'Ativo' })}>+ Novo membro</button>} />
+      <PageHeader title={t('team_title')} subtitle={t('team_sub')}
+        actions={<>
+          <button className="btn ghost" onClick={() => send('pdf')}>PDF {t('staff')}</button>
+          <button className="btn" onClick={() => send('xls')}>Excel {t('staff')}</button>
+          {can('team', 'create') && demo && <button className="btn" onClick={() => setEdit({ role: 'advogado', status: 'Ativo' })}>+ Novo membro</button>}
+        </>} />
       {!demo && can('team', 'create') && <div className="card muted">Para adicionar membros no modo nuvem, crie o login em Supabase Auth e insira o perfil em <code>members</code> (ver README). Aqui pode editar perfis existentes.</div>}
       <Card>
         <div className="table-wrap"><table className="cards">
-          <thead><tr><th>Membro</th><th>Papel</th><th>Cédula / OAM</th><th>Contacto</th><th>Casos ativos</th><th>Casos total</th><th>Tarefas abertas</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Membro</th><th>Papel</th><th>Cédula / OAM</th><th>Contacto</th><th>Casos ativos</th><th>Casos total</th><th>Tarefas abertas</th><th>Estado</th><th>{t('staff')}</th></tr></thead>
           <tbody>{load.map(({ member: m, activeCases, totalCases, openTasks }) => (
             <tr key={m.id} className={can('team', 'update') ? 'click' : ''} onClick={() => can('team', 'update') && setEdit(m)}>
               <td data-label="Membro"><strong>{m.name}</strong><div className="muted">{m.email}</div></td><td data-label="Papel"><Badge tone="blue">{ROLE_LABEL[m.role]}</Badge></td>
               <td data-label="Cédula">{m.professionalId ?? '—'}</td><td data-label="Contacto">{m.phone}</td><td data-label="Casos ativos">{activeCases}</td><td data-label="Casos total">{totalCases}</td><td data-label="Tarefas">{openTasks}</td>
-              <td data-label="Estado"><Badge tone={m.status === 'Ativo' ? 'green' : 'neutral'}>{m.status}</Badge></td></tr>))}</tbody>
+              <td data-label="Estado"><Badge tone={m.status === 'Ativo' ? 'green' : 'neutral'}>{m.status}</Badge></td>
+              <td data-label={t('staff')} onClick={(e) => e.stopPropagation()}><button className="btn ghost small" type="button" onClick={() => send('pdf', m.id)}>PDF</button></td></tr>))}</tbody>
         </table></div>
       </Card>
       {edit && <MemberForm initial={edit} demo={demo} onClose={() => setEdit(null)} />}

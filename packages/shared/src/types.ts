@@ -11,7 +11,7 @@ export type ActiveStatus = (typeof ACTIVE_STATUSES)[number];
 
 export const AREAS = [
   'Cível', 'Laboral', 'Criminal', 'Comercial/Societário',
-  'Fiscal/Tributário', 'Administrativo', 'Família', 'Outras',
+  'Fiscal/Tributário', 'Administrativo', 'Família', 'Disciplinar', 'Outras',
 ] as const;
 export type Area = (typeof AREAS)[number];
 
@@ -24,7 +24,7 @@ export type TaskStatus = (typeof TASK_STATUSES)[number];
 export const PRIORITIES = ['Baixa', 'Média', 'Alta', 'Urgente'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
-export const EVENT_TYPES = ['Pronúncia', 'Prazo', 'Custo', 'Audiência', 'Reunião'] as const;
+export const EVENT_TYPES = ['Pronúncia', 'Prazo', 'Custo', 'Audiência', 'Reunião', 'Reação'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 export const DOC_CATEGORIES = ['Contratos', 'Petições', 'Procurações', 'Pareceres', 'Comprovativos', 'Outros'] as const;
@@ -132,6 +132,8 @@ export interface CalendarEvent extends Base {
   notes?: string;
   /** Quantos dias antes o alerta toca. Se vazio, usa a preferência do utilizador (5 por omissão). */
   alertDays?: number;
+  /** Vários dias de aviso para o mesmo evento. Cada um toca no seu dia. */
+  alertOn?: number[];
   /** Quem tem de agir para o prazo ser cumprido. */
   party?: Party;
   /** Valor do custo ou preparo, quando o tipo é Custo. */
@@ -187,6 +189,23 @@ export interface Activity extends Base {
   at: string;
 }
 
+/** Dinheiro que o cliente entrega para cópias e deslocações, e o que a empresa adianta quando esse valor acaba. */
+export const PROVISION_KINDS = ['disponibilizado', 'uso', 'acrescentado', 'reembolso'] as const;
+export type ProvisionKind = (typeof PROVISION_KINDS)[number];
+export const PROVISION_PURPOSES = ['copias', 'deslocamento', 'outro'] as const;
+export type ProvisionPurpose = (typeof PROVISION_PURPOSES)[number];
+
+export interface ProvisionMove extends Base {
+  clientId: string;
+  caseId?: string;
+  kind: ProvisionKind;
+  purpose?: ProvisionPurpose;
+  amount: number;
+  note?: string;
+  date: string;
+  authorId?: string;
+}
+
 export interface Database {
   members: Member[];
   clients: Client[];
@@ -198,12 +217,13 @@ export interface Database {
   transactions: Transaction[];
   invoices: Invoice[];
   activity: Activity[];
+  provisionMoves: ProvisionMove[];
 }
 export type TableName = keyof Database;
 export type Row<K extends TableName> = Database[K][number];
 export const TABLES: TableName[] = [
-  'members', 'clients', 'cases', 'caseEvents', 'tasks', 'events', 'documents', 'transactions', 'invoices', 'activity',
+  'members', 'clients', 'cases', 'caseEvents', 'tasks', 'events', 'documents', 'transactions', 'invoices', 'activity', 'provisionMoves',
 ];
 export const emptyDb = (): Database => ({
-  members: [], clients: [], cases: [], caseEvents: [], tasks: [], events: [], documents: [], transactions: [], invoices: [], activity: [],
+  members: [], clients: [], cases: [], caseEvents: [], tasks: [], events: [], documents: [], transactions: [], invoices: [], activity: [], provisionMoves: [],
 });

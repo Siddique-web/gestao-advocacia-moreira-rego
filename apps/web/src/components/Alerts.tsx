@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { alertPlan, officeAlerts, useDb, type OfficeAlert } from '@adv/shared';
 import { readAlertPrefs } from '../alertPrefs';
+import { useI18n } from '../i18n';
 
 const SOUNDED = 'adv.alert.sounded';
 const READ = 'adv.alert.read';
@@ -41,12 +42,13 @@ async function armDevice(alerts: { id: string; title: string; body: string; when
   }
   if (Notification.permission !== 'granted') return;
   const reg = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
-  reg.active?.postMessage({ type: 'schedule', alerts: alerts.slice(0, 24) });
-  navigator.serviceWorker.ready.then((ready) => ready.active?.postMessage({ type: 'schedule', alerts: alerts.slice(0, 24) }));
+  reg.active?.postMessage({ type: 'schedule', alerts: alerts.slice(0, 60) });
+  navigator.serviceWorker.ready.then((ready) => ready.active?.postMessage({ type: 'schedule', alerts: alerts.slice(0, 60) }));
 }
 
 export default function Alerts() {
   const db = useDb();
+  const { lang } = useI18n();
   const navigate = useNavigate();
   const box = useRef<HTMLDivElement>(null);
   const [prefs, setPrefs] = useState(readAlertPrefs);
@@ -58,7 +60,7 @@ export default function Alerts() {
     window.addEventListener('storage', sync);
     return () => { window.removeEventListener('adv-alert-prefs', sync); window.removeEventListener('storage', sync); };
   }, []);
-  const alerts = useMemo(() => officeAlerts(db, prefs.days), [db, prefs.days]);
+  const alerts = useMemo(() => officeAlerts(db, prefs.days, lang), [db, prefs.days, lang]);
   const plan = useMemo(() => alertPlan(db, prefs.days), [db, prefs.days]);
   const read = useMemo(() => new Set(readIds), [readIds]);
   const unread = alerts.filter((a) => !read.has(a.id));

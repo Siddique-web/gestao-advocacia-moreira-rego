@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { DOC_CATEGORIES, formatBytes, formatDate, normalize, useDb, usePermission, useStore, type DocCategory } from '@adv/shared';
 import { Badge, Card, Empty, Field, Modal, PageHeader, useAsync } from '../components/ui';
+import { useI18n } from '../i18n';
 
 const readDataUrl = (f: File) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error('Falha ao ler o ficheiro')); r.readAsDataURL(f); });
 
 export default function Documents() {
-  const db = useDb(); const store = useStore(); const can = usePermission();
+  const db = useDb(); const store = useStore(); const can = usePermission(); const { t } = useI18n();
   const [q, setQ] = useState(''); const [cat, setCat] = useState(''); const [open, setOpen] = useState(false);
   const { error, run, setError } = useAsync();
   const who = (id?: string) => db.members.find((m) => m.id === id)?.name ?? '—';
@@ -18,7 +19,7 @@ export default function Documents() {
 
   return (
     <>
-      <PageHeader title="Documentos" subtitle="Contratos, petições, procurações, pareceres e comprovativos"
+      <PageHeader title={t('docs_title')} subtitle={t('docs_sub')}
         actions={can('documents', 'create') && <button className="btn" onClick={() => setOpen(true)}>+ Carregar documento</button>} />
       <div className="toolbar">
         <input className="input" placeholder="Pesquisar documento ou cliente…" value={q} onChange={(e) => setQ(e.target.value)} />

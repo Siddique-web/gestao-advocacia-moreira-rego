@@ -3,11 +3,15 @@ import {
   PARTY_LABEL, clientDossier, formatDate, formatDateTime, formatMZN, formatNUIT, invoiceStatus, useDb,
 } from '@adv/shared';
 import { Badge, Empty, PageHeader, caseTone, invoiceTone } from '../components/ui';
-import { exportExcel, exportPdf, type DocSection } from '../exportDoc';
+import ClientProvision from '../components/ClientProvision';
+import { caseStatusSections } from '../caseStatusReport';
+import { exportExcel, exportPdf, type DocLang, type DocSection } from '../exportDoc';
+import { useI18n } from '../i18n';
 
 export default function ClientReport() {
   const { clientId = '' } = useParams();
   const db = useDb();
+  const { lang } = useI18n();
   const report = clientDossier(db, clientId);
   if (!report) return <Empty text="Cliente não encontrado." />;
   const { client, cases, events, invoices, documents, timeline, owedTotal, paidTotal } = report;
@@ -25,7 +29,14 @@ export default function ClientReport() {
   return (
     <article className="report">
       <PageHeader title={`Relatório · ${client.name}`} subtitle={`Extraído em ${formatDateTime(new Date().toISOString())} · Moreira Rêgo Advogado`}
-        actions={<div className="no-print row gap"><Link className="btn ghost" to="/clientes">Voltar</Link><button className="btn ghost" onClick={() => exportPdf(title, sections())}>PDF</button><button className="btn" onClick={() => exportExcel(`dossier-${client.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.xls`, title, sections())}>Excel</button></div>} />
+        actions={<div className="no-print row gap">
+          <Link className="btn ghost" to="/clientes">{lang === 'en' ? 'Back' : 'Voltar'}</Link>
+          <button className="btn ghost" onClick={() => exportPdf(title, sections())}>PDF</button>
+          <button className="btn" onClick={() => exportExcel(`dossier-${client.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.xls`, title, sections())}>Excel</button>
+          <button className="btn ghost" onClick={() => { const r = caseStatusSections(db, client, 'pt'); void exportPdf(r.title, r.sections, 'pt'); }}>Pendentes PT</button>
+          <button className="btn ghost" onClick={() => { const r = caseStatusSections(db, client, 'en'); void exportPdf(r.title, r.sections, 'en'); }}>Pending EN</button>
+          <button className="btn" onClick={() => { const docLang: DocLang = lang; const r = caseStatusSections(db, client, docLang); void exportExcel(`pendentes-${client.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.xls`, r.title, r.sections, docLang); }}>Excel {lang === 'en' ? 'pending' : 'pendentes'}</button>
+        </div>} />
       <header className="letterhead">
         <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Moreira Rêgo" />
         <div><strong>Moreira Rêgo Advogado</strong><div className="muted">Beira, Moçambique · {client.name}</div></div>
@@ -39,6 +50,7 @@ export default function ClientReport() {
           <div className="stat"><div className="stat-label">Ainda em dívida</div><div className="stat-value">{formatMZN(owedTotal)}</div></div>
         </div>
       </section>
+      <ClientProvision client={client} />
       <section className="card">
         <h3>Processos ({cases.length})</h3>
         {cases.length === 0 ? <Empty text="Sem processos." /> : cases.map((c) => (

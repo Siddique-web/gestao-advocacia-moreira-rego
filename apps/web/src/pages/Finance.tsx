@@ -5,9 +5,10 @@ import {
 } from '@adv/shared';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Badge, Card, Empty, Field, Input, Modal, PageHeader, Stat, invoiceTone, useAsync, useDraft } from '../components/ui';
+import { useI18n } from '../i18n';
 
 export default function Finance() {
-  const db = useDb(); const store = useStore(); const can = usePermission();
+  const db = useDb(); const store = useStore(); const can = usePermission(); const { t } = useI18n();
   const [tab, setTab] = useState<'faturas' | 'movimentos'>('faturas');
   const [period, setPeriod] = useState<PeriodPreset>('ano');
   const [inv, setInv] = useState<Partial<Invoice> | null>(null);
@@ -23,7 +24,7 @@ export default function Finance() {
 
   return (
     <>
-      <PageHeader title="Financeiro" subtitle="Entradas, saídas e faturação em MZN"
+      <PageHeader title={t('fin_title')} subtitle={t('fin_sub')}
         actions={<>
           <select className="input" value={period} onChange={(e) => setPeriod(e.target.value as PeriodPreset)}>{(Object.keys(PERIOD_LABEL) as PeriodPreset[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}</select>
           {writable && <button className="btn gold" onClick={() => setTx({ type: 'despesa', date: todayISO(), category: 'Outros' })}>+ Movimento</button>}

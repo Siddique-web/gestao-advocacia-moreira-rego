@@ -36,6 +36,7 @@ export function buildSeed(): Database {
     { ...b('p5'), number: '208/2026-FT', court: 'Tribunal Fiscal da Cidade de Maputo', judge: 'Dr. Ismael Zandamela', area: 'Fiscal/Tributário', value: 2300000, clientId: 'c5', lawyerIds: ['m1'], status: 'Suspenso', description: 'Impugnação de liquidação adicional de IVA.', openedAt: d(-150) },
     { ...b('p6'), number: '09/2026-A', court: 'Tribunal Administrativo — 1.ª Secção', area: 'Administrativo', value: 1100000, clientId: 'c1', lawyerIds: ['m2'], status: 'Aberto', description: 'Recurso contencioso de anulação de ato de licenciamento.', clientDuty: 'Confirmar se pretende manter o pedido de suspensão da eficácia do ato.', lawyerDuty: 'Pronunciar-se sobre a notificação do tribunal antes de correr multa.', openedAt: d(-20) },
     { ...b('p7'), number: '301/2024-CR', court: 'Tribunal Judicial da Cidade da Matola — 2.ª Secção Criminal', judge: 'Dr. Salomão Bila', area: 'Criminal', value: 0, clientId: 'c6', lawyerIds: ['m3'], status: 'Encerrado', description: 'Defesa em processo de querela — absolvição.', openedAt: d(-400) },
+    { ...b('p8'), number: '04/2026-D', court: 'Comissão de Inquérito — Agro Zambeze', area: 'Disciplinar', value: 0, clientId: 'c2', lawyerIds: ['m3'], status: 'Em Andamento', description: 'Processo disciplinar por incumprimento de deveres laborais.', clientDuty: 'Entregar o processo individual do trabalhador.', lawyerDuty: 'Preparar a resposta à nota de culpa.', openedAt: d(-15) },
   ];
 
   const caseEvents: Database['caseEvents'] = [
@@ -67,6 +68,7 @@ export function buildSeed(): Database {
     { ...b('v6'), title: 'Pagamento de preparos (208/2026-FT)', type: 'Custo', startAt: at(6, '16:00'), priority: 'Média', caseId: 'p5', clientId: 'c5', assigneeId: 'm1', done: false, alertDays: 7, party: 'cliente', amount: 45000, notes: 'Preparo que o cliente tem de depositar. O advogado confirma o comprovativo.' },
     { ...b('v7'), title: 'Reunião de equipa semanal', type: 'Reunião', startAt: at(5, '08:00'), priority: 'Baixa', assigneeId: 'm1', done: false },
     { ...b('v8'), title: 'Audiência — 301/2024-CR (sentença)', type: 'Audiência', startAt: at(-20, '09:00'), priority: 'Alta', caseId: 'p7', clientId: 'c6', assigneeId: 'm3', done: true },
+    { ...b('v9'), title: 'Expediente para reagir — nota de culpa (04/2026-D)', type: 'Reação', startAt: at(1, '17:00'), priority: 'Urgente', caseId: 'p8', clientId: 'c2', assigneeId: 'm3', done: false, alertDays: 5, alertOn: [5, 2, 1], party: 'advogado', notes: 'Prazo para reagir à nota de culpa. O alarme toca em cada dia escolhido.' },
   ];
 
   const documents: Database['documents'] = [
@@ -103,5 +105,15 @@ export function buildSeed(): Database {
     { ...b('x-e1'), type: 'despesa', description: 'Custas judiciais e preparos', category: 'Custas', amount: 45000, date: d(-9), caseId: 'p5' },
   );
 
-  return { members, clients, cases, caseEvents, tasks, events, documents, transactions, invoices, activity: [] };
+  const provisionMoves: Database['provisionMoves'] = [
+    { ...b('pv1'), clientId: 'c1', caseId: 'p1', kind: 'disponibilizado', amount: 20000, date: d(-12), note: 'Valor entregue para cópias e deslocações do processo 124/2026-C.', authorId: 'm5' },
+    { ...b('pv2'), clientId: 'c1', caseId: 'p1', kind: 'uso', purpose: 'copias', amount: 3500, date: d(-8), note: 'Cópias das peças e do contrato de empreitada.', authorId: 'm2' },
+    { ...b('pv3'), clientId: 'c1', caseId: 'p6', kind: 'uso', purpose: 'deslocamento', amount: 4200, date: d(-3), note: 'Deslocação a Maputo para a notificação do tribunal administrativo.', authorId: 'm2' },
+    { ...b('pv4'), clientId: 'c2', caseId: 'p2', kind: 'disponibilizado', amount: 5000, date: d(-10), note: 'Provisão para o processo laboral.', authorId: 'm5' },
+    { ...b('pv5'), clientId: 'c2', caseId: 'p2', kind: 'uso', purpose: 'copias', amount: 5000, date: d(-4), note: 'Cópias do processo individual e da nota de despedimento.', authorId: 'm3' },
+    { ...b('pv6'), clientId: 'c2', caseId: 'p2', kind: 'acrescentado', purpose: 'deslocamento', amount: 2800, date: d(-2), note: 'A provisão do cliente terminou. A empresa adiantou a deslocação à Beira.', authorId: 'm3' },
+    { ...b('pv7'), clientId: 'c2', caseId: 'p2', kind: 'uso', purpose: 'deslocamento', amount: 2800, date: d(-2), note: 'Deslocação à Beira para a audiência de trabalho.', authorId: 'm3' },
+  ];
+
+  return { members, clients, cases, caseEvents, tasks, events, documents, transactions, invoices, activity: [], provisionMoves };
 }

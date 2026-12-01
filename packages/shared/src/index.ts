@@ -6,6 +6,7 @@ export * from './provider';
 export * from './store';
 export * from './hooks';
 export * from './alerts';
+export * from './provision';
 export * from './seed';
 export * from './demo';
 export * from './supabase';

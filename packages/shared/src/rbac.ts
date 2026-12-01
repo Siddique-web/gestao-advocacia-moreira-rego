@@ -34,6 +34,7 @@ export const can = (role: Role | undefined | null, resource: Resource, action: A
 export const TABLE_RESOURCE: Record<TableName, Resource> = {
   members: 'team', clients: 'clients', cases: 'cases', caseEvents: 'cases', tasks: 'tasks',
   events: 'calendar', documents: 'documents', transactions: 'finance', invoices: 'finance', activity: 'dashboard',
+  provisionMoves: 'clients',
 };
 
 export const ROLE_LABEL: Record<Role, string> = {

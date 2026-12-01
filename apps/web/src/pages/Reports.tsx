@@ -3,9 +3,12 @@ import { PERIOD_LABEL, formatCompactMZN, formatMZN, periodRange, reportData, use
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CHART_COLORS, Card, Empty, PageHeader, Stat } from '../components/ui';
 import { exportExcel, exportPdf, type DocSection } from '../exportDoc';
+import { useI18n } from '../i18n';
+import { staffSections } from '../staffReport';
 
 export default function Reports() {
   const db = useDb();
+  const { t, lang } = useI18n();
   const [period, setPeriod] = useState<PeriodPreset>('ano');
   const r = useMemo(() => reportData(db, periodRange(period)), [db, period]);
   const pie = (data: { name: string; value: number }[]) => (
@@ -23,11 +26,13 @@ export default function Reports() {
 
   return (
     <>
-      <PageHeader title="Relatórios" subtitle="Visão analítica para tomada de decisão"
+      <PageHeader title={t('rep_title')} subtitle={t('rep_sub')}
         actions={<>
           <select className="input" value={period} onChange={(e) => setPeriod(e.target.value as PeriodPreset)}>{(Object.keys(PERIOD_LABEL) as PeriodPreset[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}</select>
           <button className="btn ghost" onClick={() => exportPdf(`Relatório do escritório · ${PERIOD_LABEL[period]}`, sections())}>PDF</button>
           <button className="btn" onClick={() => exportExcel('relatorio-escritorio.xls', `Relatório do escritório · ${PERIOD_LABEL[period]}`, sections())}>Excel</button>
+          <button className="btn ghost" onClick={() => { const r = staffSections(db, lang); void exportPdf(r.title, r.sections, lang); }}>PDF {t('staff')}</button>
+          <button className="btn" onClick={() => { const r = staffSections(db, lang); void exportExcel('desempenho-equipa.xls', r.title, r.sections, lang); }}>Excel {t('staff')}</button>
         </>} />
       <div className="grid g3" style={{ marginBottom: 16 }}>
         <Stat label="Taxa de conclusão de tarefas" value={`${r.taskCompletionRate}%`} tone="green" hint={`${db.tasks.filter((t) => t.status === 'Concluído').length} de ${db.tasks.length}`} />

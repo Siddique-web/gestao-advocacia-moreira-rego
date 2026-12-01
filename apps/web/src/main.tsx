@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { isLocalDevHost, StoreProvider } from '@adv/shared';
 import App from './App';
+import { LanguageProvider } from './i18n';
 import { store } from './provider';
 import './styles.css';
 
@@ -15,9 +16,11 @@ if (location.protocol === 'http:' && !isLocalDevHost(location.hostname)) {
 } else createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <StoreProvider store={store}>
-      <BrowserRouter basename={import.meta.env.BASE_URL}>
-        <App />
-      </BrowserRouter>
+      <LanguageProvider>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
+          <App />
+        </BrowserRouter>
+      </LanguageProvider>
     </StoreProvider>
   </React.StrictMode>,
 );

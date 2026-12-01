@@ -1,9 +1,10 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { PRIORITIES, TASK_STATUSES, daysUntil, formatDate, formatDateTime, useDb, usePermission, useStore, type Task, type TaskStatus } from '@adv/shared';
 import { Badge, Field, Input, Modal, PageHeader, priorityTone, useAsync, useDraft } from '../components/ui';
+import { useI18n } from '../i18n';
 
 export default function Tasks() {
-  const db = useDb(); const store = useStore(); const can = usePermission();
+  const db = useDb(); const store = useStore(); const can = usePermission(); const { t } = useI18n();
   const [mine, setMine] = useState(false);
   const [over, setOver] = useState<TaskStatus | null>(null);
   const [edit, setEdit] = useState<Partial<Task> | null>(null);
@@ -20,7 +21,7 @@ export default function Tasks() {
 
   return (
     <>
-      <PageHeader title="Tarefas" subtitle="Quadro Kanban da equipa"
+      <PageHeader title={t('tasks_title')} subtitle={t('tasks_sub')}
         actions={<>
           <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />Só as minhas</label>
           {can('tasks', 'create') && <button className="btn" onClick={() => setEdit({ status: 'Novo', priority: 'Média', assigneeId: me })}>+ Nova tarefa</button>}
