@@ -1,7 +1,7 @@
 /** Documentos com o logótipo no canto superior esquerdo: PDF (impressão) e Excel. */
 
 export type DocLang = 'pt' | 'en';
-export type DocSection = { heading: string; rows: (string | number)[][]; html?: string };
+export type DocSection = { heading: string; rows: (string | number)[][]; html?: string; bare?: boolean };
 
 const FIRM = 'Moreira Rêgo Advogado';
 const PLACE = 'Beira, Moçambique';
@@ -60,7 +60,17 @@ tr, td, th { break-inside: avoid; page-break-inside: avoid; }
 tr:nth-child(even) td { background: #faf9fb; }
 td.ord { text-align: center; }
 td.money { text-align: right; }
-td.banner { background: #811F36 !important; color: #fff; font-weight: 700; text-align: center; letter-spacing: .03em; word-break: normal; }
+td.banner { background: #fff !important; color: #1c1730; font-weight: 800; text-align: center; letter-spacing: .04em; word-break: normal; }
+table.form { border-collapse: collapse; }
+table.form th, table.form td { border: 1px solid #1c1730; background: #fff; text-align: center; color: #1c1730; }
+table.form th { font-size: 9px; font-weight: 800; line-height: 1.2; }
+table.form tr:nth-child(even) td { background: #fff; }
+table.form td.ref, table.form td.party, table.form td.type, table.form td.status, table.form td.next, table.form td.obs { text-align: left; }
+table.form td.money { text-align: right; }
+.mast { text-align: center; margin: 4px 0 14px; }
+.mast .who { margin: 0; font-size: 15px; font-weight: 700; }
+.mast .docname { margin: 6px 0 0; font-size: 14px; font-weight: 800; letter-spacing: .06em; }
+.mast .pending { margin: 4px 0 0; font-size: 13px; font-weight: 700; }
 .empty { color: #5e596c; font-size: 12px; }
 `;
 
@@ -74,11 +84,13 @@ function scopeCss(css: string, prefix: string) {
 }
 
 function paperInner(title: string, sections: DocSection[], logo: string, when: string, lang: DocLang) {
-  const blocks = sections.map((s) => `<h2>${esc(s.heading)}</h2>${s.html ?? table(s.rows, lang)}`).join('');
+  const bare = sections.every((s) => s.bare);
+  const blocks = sections.map((s) => `${s.bare || !s.heading ? '' : `<h2>${esc(s.heading)}</h2>`}${s.html ?? table(s.rows, lang)}`).join('');
   const mark = logo
     ? `<img src="${logo}" alt="Moreira Rêgo" width="64" height="64" />`
     : `<div class="mark">MR</div>`;
-  return `<header class="head">${mark}<div><h1>${FIRM}</h1><p class="place">${PLACE}</p><p class="doc-title">${esc(title)}</p><p class="place">${esc(when)}</p></div></header>${blocks}`;
+  const titleLine = bare || !title ? '' : `<p class="doc-title">${esc(title)}</p>`;
+  return `<header class="head">${mark}<div><h1>${FIRM}</h1><p class="place">${PLACE}</p>${titleLine}<p class="place">${esc(when)}</p></div></header>${blocks}`;
 }
 
 function documentHtml(title: string, sections: DocSection[], logo: string, when: string, lang: DocLang) {

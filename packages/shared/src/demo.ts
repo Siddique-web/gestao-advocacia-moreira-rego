@@ -1,12 +1,13 @@
+import { clean } from '@noble/ciphers/utils.js';
 import type { Database, Member, Row, TableName } from './types';
 import type { Change, DataProvider, UploadInput } from './provider';
 import { uid } from './format';
 import { TABLES } from './types';
 import { buildSeed, clearDemoRecords, ORG_ID } from './seed';
-import { enforceOfficeTeam, isOfficeEmail, officePasswordOk } from './office';
+import { enforceOfficeTeam, isOfficeEmail, memberKeyPack, officeGrants, officePasswordOk } from './office';
 import {
-  clearSessionKeys, createVaultKeys, isSealedFile, isVaultPayload, loadSessionKeys, openDatabase,
-  openDatabaseWithKeys, openFile, packKeys, resealDatabase, rewrapDatabase, sealFile, unpackKeys, wipeKeys,
+  addKeyGrants, clearSessionKeys, createVaultKeys, isSealedFile, isVaultPayload, loadSessionKeys, openDatabase,
+  openDatabaseWithKeys, openFile, openGrant, packKeys, resealDatabase, revealMemberKey, rewrapDatabase, sealFile, unpackKeys, wipeKeys,
   type VaultKeys,
 } from './vault';
 
@@ -26,6 +27,7 @@ const KEYS_KEY = 'adv.demo.unlock.v1';
 const SEAL_KEY = 'adv.demo.seal.v2';
 const FILE_PREFIX = 'adv.demo.file.';
 const INVALID = 'E-mail ou palavra-passe inválidos.';
+const LINK = 'Esta conta ainda não está ligada a este aparelho. Abra o escritório uma vez com uma conta que já entra aqui.';
 /** Só para abrir um cofre antigo e fechá-lo de novo. Nunca é mostrado. */
 const LEGACY_VAULT = String.fromCharCode(100, 101, 109, 111, 49, 50, 51, 52);
 
@@ -71,11 +73,13 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
       if (!db || !keys) throw new Error('Dados bloqueados.');
       const json = JSON.stringify(db);
       const current = await storage.getItem(DB_KEY);
-      const payload = current && isVaultPayload(current)
+      let payload = current && isVaultPayload(current)
         ? resealDatabase(json, keys, current)
         : passphrase
           ? await rewrapDatabase(json, keys, passphrase)
           : (() => { throw new Error('Dados bloqueados.'); })();
+      const granted = addKeyGrants(payload, keys, officeGrants());
+      if (granted) payload = granted;
       await storage.setItem(DB_KEY, payload);
     });
     writing = job.then(() => undefined, () => undefined);
@@ -92,7 +96,9 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
     } else {
       db = parseDb(raw);
     }
-    if ((enforceOfficeTeam(db) || clearDemoRecords(db)) && keys) void persist().catch(() => undefined);
+    const changed = enforceOfficeTeam(db) || clearDemoRecords(db);
+    const grants = keys && isVaultPayload(raw) ? addKeyGrants(raw, keys, officeGrants()) : null;
+    if ((changed || grants) && keys) void persist().catch(() => undefined);
     return db;
   }
 
@@ -145,15 +151,33 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
       let opened: Database;
       let next: VaultKeys | null = null;
       let renew = false;
+      const openByGrant = async (vaultRaw: string) => {
+        const pack = memberKeyPack(email);
+        if (!pack || !(await officePasswordOk(email, password))) throw new Error(INVALID);
+        let secret: Uint8Array | null = null;
+        try {
+          secret = await revealMemberKey(password, pack);
+          const granted = openGrant(vaultRaw, pack.id, secret);
+          if (!granted) throw new Error(LINK);
+          return { opened: parseDb(openDatabaseWithKeys(vaultRaw, granted)), keys: granted };
+        } catch (error) {
+          if (error instanceof Error && (error.message === INVALID || error.message === LINK)) throw error;
+          throw new Error(INVALID);
+        } finally {
+          if (secret) clean(secret);
+        }
+      };
       if (sealed && ready) {
         try {
           const vault = await openDatabase(raw, password);
           opened = parseDb(vault.json);
           next = vault.keys;
         } catch {
-          throw new Error(INVALID);
+          const via = await openByGrant(raw);
+          opened = via.opened;
+          next = via.keys;
         }
-      } else if (!(await officePasswordOk(password))) {
+      } else if (!(await officePasswordOk(email, password))) {
         throw new Error(INVALID);
       } else if (!sealed) {
         opened = raw ? parseDb(raw) : buildSeed();
@@ -170,7 +194,9 @@ export function createDemoProvider(storage: KV = memoryKV()): DataProvider & { r
             opened = parseDb(vault.json);
             next = vault.keys;
           } catch {
-            throw new Error(INVALID);
+            const via = await openByGrant(raw);
+            opened = via.opened;
+            next = via.keys;
           }
         }
       }

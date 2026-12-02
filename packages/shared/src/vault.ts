@@ -26,6 +26,8 @@ function text(bytes: Uint8Array): string {
 const AAD_WRAP = utf8('adv.wrap.v1');
 const AAD_DB = utf8('adv.db.v1');
 const AAD_FILE = utf8('adv.file.v1');
+const AAD_GRANT = utf8('adv.grant.v1');
+const AAD_MEMBER = utf8('adv.member-key.v1');
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 export interface VaultKeys {
@@ -34,6 +36,7 @@ export interface VaultKeys {
 }
 
 interface Box { iv: string; ct: string }
+interface Grant { id: string; eph: string; iv: string; ct: string }
 interface Envelope {
   v: 1;
   kdf: 'PBKDF2-SHA256';
@@ -42,6 +45,7 @@ interface Envelope {
   wrap: Box;
   data: Box;
   sig: string;
+  grants?: Grant[];
 }
 interface FileEnvelope {
   v: 1;
@@ -203,7 +207,7 @@ function unwrapKeys(kek: Uint8Array, packed: Box): VaultKeys {
   return keys;
 }
 
-function sealedBody(json: string, keys: VaultKeys, salt: string, wrap: Box, iter: number): string {
+function sealedBody(json: string, keys: VaultKeys, salt: string, wrap: Box, iter: number, grants?: Grant[]): string {
   const data = box(keys.dek, utf8(json), AAD_DB);
   const body: Envelope = {
     v: 1,
@@ -213,6 +217,7 @@ function sealedBody(json: string, keys: VaultKeys, salt: string, wrap: Box, iter
     wrap,
     data,
     sig: sign(AAD_DB, unb64(data.ct), keys.signSecret),
+    ...(grants?.length ? { grants } : {}),
   };
   return JSON.stringify(body);
 }
@@ -227,14 +232,15 @@ export async function sealDatabase(json: string, password: string, keys: VaultKe
 }
 
 /** Fecha o cofre com uma palavra-passe nova, mantendo as mesmas chaves dos ficheiros. */
-export async function rewrapDatabase(json: string, keys: VaultKeys, password: string): Promise<string> {
+export async function rewrapDatabase(json: string, keys: VaultKeys, password: string, previous?: string): Promise<string> {
   const wrapped = await wrapKeys(password, keys);
-  return sealedBody(json, keys, b64(wrapped.salt), wrapped.wrap, REST_ITERATIONS);
+  const grants = previous && isVaultPayload(previous) ? envelope(previous).grants : undefined;
+  return sealedBody(json, keys, b64(wrapped.salt), wrapped.wrap, REST_ITERATIONS, grants);
 }
 
 export function resealDatabase(json: string, keys: VaultKeys, previous: string): string {
   const prior = envelope(previous);
-  return sealedBody(json, keys, prior.salt, prior.wrap, prior.iter);
+  return sealedBody(json, keys, prior.salt, prior.wrap, prior.iter, prior.grants);
 }
 
 export async function openDatabase(payload: string, password: string): Promise<{ json: string; keys: VaultKeys }> {
@@ -257,6 +263,96 @@ export async function openDatabase(payload: string, password: string): Promise<{
 
 export function openDatabaseWithKeys(payload: string, keys: VaultKeys): string {
   return reveal(envelope(payload), keys);
+}
+
+export interface MemberKeyBox { salt: string; iv: string; ct: string }
+
+/** Guarda a chave de acesso de uma conta, fechada com a palavra-passe dela. */
+export async function protectMemberKey(secret: Uint8Array, password: string): Promise<MemberKeyBox> {
+  const salt = randomBytes(16);
+  const kek = await pbkdf2Async(sha256, utf8(password), salt, { c: REST_ITERATIONS, dkLen: 32, asyncTick: 12 });
+  try {
+    const packed = box(kek, secret, AAD_MEMBER);
+    return { salt: b64(salt), iv: packed.iv, ct: packed.ct };
+  } finally {
+    clean(kek);
+  }
+}
+
+export async function revealMemberKey(password: string, packed: MemberKeyBox): Promise<Uint8Array> {
+  const salt = unb64(packed.salt);
+  if (salt.length < 16) throw new Error('Conta inválida.');
+  const kek = await pbkdf2Async(sha256, utf8(password), salt, { c: REST_ITERATIONS, dkLen: 32, asyncTick: 12 });
+  try {
+    const secret = unbox(kek, { iv: packed.iv, ct: packed.ct }, AAD_MEMBER);
+    if (secret.length !== 32) throw new Error('Conta inválida.');
+    return secret;
+  } finally {
+    clean(kek);
+  }
+}
+
+function grantBox(publicKey: Uint8Array, plain: Uint8Array): Grant {
+  const eph = p256.keygen();
+  const shared = p256.getSharedSecret(eph.secretKey, publicKey);
+  const kek = sha256(shared);
+  try {
+    const packed = box(kek, plain, AAD_GRANT);
+    return { id: '', eph: b64(eph.publicKey), iv: packed.iv, ct: packed.ct };
+  } finally {
+    clean(kek, eph.secretKey, shared);
+  }
+}
+
+function grantUnbox(secretKey: Uint8Array, grant: Grant): Uint8Array {
+  const shared = p256.getSharedSecret(secretKey, unb64(grant.eph));
+  const kek = sha256(shared);
+  try {
+    return unbox(kek, { iv: grant.iv, ct: grant.ct }, AAD_GRANT);
+  } finally {
+    clean(kek, shared);
+  }
+}
+
+/** Acrescenta o acesso das contas novas sem trocar a palavra-passe que já abre o cofre. */
+export function addKeyGrants(payload: string, keys: VaultKeys, members: { id: string; publicKey: string }[]): string | null {
+  if (!isVaultPayload(payload) || !members.length) return null;
+  const body = envelope(payload);
+  const have = new Set((body.grants ?? []).map((g) => g.id));
+  const missing = members.filter((m) => m.publicKey && !have.has(m.id));
+  if (!missing.length) return null;
+  const plain = concatBytes(keys.dek, keys.signSecret);
+  try {
+    const grants = [...(body.grants ?? [])];
+    for (const member of missing) {
+      const packed = grantBox(unb64(member.publicKey), plain);
+      grants.push({ ...packed, id: member.id });
+    }
+    return JSON.stringify({ ...body, grants });
+  } finally {
+    clean(plain);
+  }
+}
+
+/** Abre o cofre com a chave da conta, quando a palavra-passe dela não é a que fechou os dados. */
+export function openGrant(payload: string, id: string, secretKey: Uint8Array): VaultKeys | null {
+  const body = envelope(payload);
+  const grant = body.grants?.find((g) => g.id === id);
+  if (!grant) return null;
+  const raw = grantUnbox(secretKey, grant);
+  if (raw.length !== 64) {
+    clean(raw);
+    throw new Error('Cofre inválido.');
+  }
+  const keys = { dek: raw.slice(0, 32), signSecret: raw.slice(32) };
+  clean(raw);
+  try {
+    reveal(body, keys);
+    return keys;
+  } catch (error) {
+    wipeKeys(keys);
+    throw error;
+  }
 }
 
 function reveal(body: Envelope, keys: VaultKeys): string {

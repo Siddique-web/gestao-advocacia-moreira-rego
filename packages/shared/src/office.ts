@@ -48,23 +48,31 @@ function utf8(value: string): Uint8Array {
   return new Enc().encode(value);
 }
 
-/** Confirma a palavra-passe escrita sem a comparar com um texto guardado. */
-export async function officePasswordOk(password: string): Promise<boolean> {
-  const expected = unb64(PASS_HASH);
-  const got = await pbkdf2Async(sha256, utf8(password), unb64(PASS_SALT), { c: PASS_ITER, dkLen: 32, asyncTick: 12 });
-  try {
-    return same(got, expected);
-  } finally {
-    clean(got);
-  }
-}
-
 interface OfficePerson {
   id: string;
   name: string;
   email: string;
   role: Member['role'];
   phone: string;
+  passSalt?: string;
+  passHash?: string;
+  keySalt?: string;
+  keyIv?: string;
+  keyCt?: string;
+  publicKey?: string;
+}
+
+/** Confirma a palavra-passe desta conta, sem a comparar com um texto guardado. */
+export async function officePasswordOk(email: string, password: string): Promise<boolean> {
+  const person = OFFICE.find((m) => m.email.toLowerCase() === email.trim().toLowerCase());
+  if (!person) return false;
+  const expected = unb64(person.passHash ?? PASS_HASH);
+  const got = await pbkdf2Async(sha256, utf8(password), unb64(person.passSalt ?? PASS_SALT), { c: PASS_ITER, dkLen: 32, asyncTick: 12 });
+  try {
+    return same(got, expected);
+  } finally {
+    clean(got);
+  }
 }
 
 /** As únicas contas do escritório. Sem palavra-passe. */
@@ -75,7 +83,24 @@ const OFFICE: OfficePerson[] = [
   { id: 'm4', name: 'Crimildo Frederico Manhenguele', email: 'crimildofrederico07@gmail.com', role: 'advogado', phone: '+258 84 249 0577' },
   { id: 'm5', name: 'Ivan Manuel Quino', email: 'ivanquinopaula@gmail.com', role: 'advogado', phone: '+258 85 285 9301' },
   { id: 'm6', name: 'Antonieto Clemente', email: 'marvellcley325@gmail.com', role: 'advogado', phone: '+258 84 677 4981' },
+  {
+    id: 'm7', name: 'Moreira Rêgo - Administrador', email: 'moreira.regolu@gmail.com', role: 'administrador', phone: '+258 84 790 0097',
+    passSalt: 'PVgdbh4O+ARMp7dTCJRmlg==', passHash: 'pHwnN8IlmmhIAUNgiPI9BqOQ0ClM6vR9+sG9kNjwC3I=',
+    keySalt: 'ozouWBNYAzGY3BAKB8W+CA==', keyIv: 'Olk7brKi4U8xrZy5',
+    keyCt: 'R4Jxh81bY2gewwO8APJ4U6mLb1lzGmtqpDBWdjRSWBHngNJK+PYjB+o6562CbYNK',
+    publicKey: 'A9yuITnvB5jNQrm/nVAZPbkEONTvPCnFt/wgh5KwyNeh',
+  },
 ];
+
+export function officeGrants(): { id: string; publicKey: string }[] {
+  return OFFICE.filter((m) => m.publicKey).map((m) => ({ id: m.id, publicKey: m.publicKey! }));
+}
+
+export function memberKeyPack(email: string): { id: string; salt: string; iv: string; ct: string } | null {
+  const person = OFFICE.find((m) => m.email.toLowerCase() === email.trim().toLowerCase());
+  if (!person?.keySalt || !person.keyIv || !person.keyCt) return null;
+  return { id: person.id, salt: person.keySalt, iv: person.keyIv, ct: person.keyCt };
+}
 
 export const OFFICE_ACCOUNTS: { name: string; email: string }[] = OFFICE.map(({ name, email }) => ({ name, email }));
 

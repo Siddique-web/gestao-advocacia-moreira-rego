@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   PARTY_LABEL, clientDossier, formatDate, formatDateTime, formatMZN, formatNUIT, invoiceStatus, useDb,
@@ -13,19 +12,18 @@ export default function ClientReport() {
   const { clientId = '' } = useParams();
   const db = useDb();
   const { lang } = useI18n();
-  const [sheetLang, setSheetLang] = useState<DocLang>(lang === 'en' ? 'en' : 'pt');
+  const docLang: DocLang = lang === 'en' ? 'en' : 'pt';
   const report = clientDossier(db, clientId);
-  if (!report) return <Empty text="Cliente não encontrado." />;
+  if (!report) return <Empty text={docLang === 'en' ? 'Client not found.' : 'Cliente não encontrado.'} />;
   const { client, cases, events, invoices, documents, timeline, owedTotal, paidTotal } = report;
   const lawyer = (ids: string[]) => ids.map((id) => db.members.find((m) => m.id === id)?.name).filter(Boolean).join(', ') || '—';
   const title = `Dossier · ${client.name}`;
-  const sheet = caseStatusView(db, client, sheetLang);
+  const sheet = caseStatusView(db, client, docLang);
   const cells = (row: { ord: number; ref: string; parties: string; value: string; type: string; status: string; next: string; obs: string }) =>
-    [row.ord, row.ref, row.parties, row.value, row.type, row.status, row.next, row.obs];
-  async function openStatus(docLang: DocLang) {
-    setSheetLang(docLang);
-    const ready = caseStatusSections(db, client, docLang);
-    await exportPdf(ready.title, ready.sections, docLang);
+    [row.ord || '', row.ref, row.parties, row.value, row.type, row.status, row.next, row.obs];
+  async function openStatus(fileLang: DocLang) {
+    const ready = caseStatusSections(db, client, fileLang);
+    await exportPdf(ready.title, ready.sections, fileLang);
   }
   const sections = (): DocSection[] => [
     { heading: 'Identificação', rows: [['Campo', 'Valor'], ['Nome', client.name], ['NUIT', formatNUIT(client.nuit)], ['Tipo', client.type === 'singular' ? 'Pessoa singular' : 'Pessoa coletiva'], ['Telefone', client.phone ?? ''], ['E-mail', client.email ?? ''], ['Província', client.province ?? ''], ['Cidade', client.city ?? ''], ['Morada', client.address ?? ''], ['Já pago (MZN)', paidTotal], ['Em dívida (MZN)', owedTotal]] },
@@ -44,33 +42,32 @@ export default function ClientReport() {
           <Link className="btn ghost" to="/clientes">{lang === 'en' ? 'Back' : 'Voltar'}</Link>
           <button type="button" className="btn" onClick={() => void openStatus('pt')}>Tabela PT</button>
           <button type="button" className="btn" onClick={() => void openStatus('en')}>Table EN</button>
-          <button className="btn ghost" onClick={() => { const docLang: DocLang = sheetLang; const r = caseStatusSections(db, client, docLang); void exportExcel(`pendentes-${client.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.xls`, r.title, r.sections, docLang); }}>Excel</button>
+          <button className="btn ghost" onClick={() => { const r = caseStatusSections(db, client, docLang); void exportExcel(`pendentes-${client.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.xls`, r.title, r.sections, docLang); }}>Excel</button>
           <button type="button" className="btn ghost" onClick={() => void exportPdf(title, sections())}>{lang === 'en' ? 'Full dossier' : 'Dossier completo'}</button>
         </div>} />
       </div>
       <section className="case-sheet">
-        <header className="letterhead">
-          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Moreira Rêgo" />
-          <div>
-            <strong>Moreira Rêgo Advogado</strong>
-            <div className="muted">Beira, Moçambique</div>
-            <div>{client.name}</div>
-            <h2>{sheet.pendingLabel}</h2>
-          </div>
+        <header className="mast">
+          <p className="who">{sheet.clientName}</p>
+          <p className="docname">{sheet.reportTitle}</p>
+          <p className="pending">– {sheet.pendingLabel}</p>
         </header>
         <div className="case-scroll">
           <table>
-            <colgroup>{[6, 14, 16, 13, 12, 12, 15, 12].map((n, i) => <col key={`${n}-${i}`} style={{ width: `${n}%` }} />)}</colgroup>
-            <thead><tr>{sheet.heads.map((head) => <th key={head}>{head}</th>)}</tr></thead>
+            <colgroup>{[6, 14, 16, 12, 12, 13, 16, 11].map((n, i) => <col key={`${n}-${i}`} style={{ width: `${n}%` }} />)}</colgroup>
+            <thead><tr>{sheet.heads.map((lines) => <th key={lines.join('-')}>{lines.map((line, i) => <span key={line}>{i > 0 && <br />}{line}</span>)}</th>)}</tr></thead>
             <tbody>
-              {sheet.groups.length === 0 ? <tr><td colSpan={8}>{sheetLang === 'en' ? 'This client has no pending cases.' : 'Este cliente não tem processos pendentes.'}</td></tr> : sheet.groups.flatMap((group) => [
-                <tr key={group.court}><td className="banner" colSpan={8}>{group.court}</td></tr>,
-                ...group.rows.map((row) => (
-                  <tr key={`${group.court}-${row.ord}-${row.ref}`}>
-                    {cells(row).map((cell, i) => <td key={sheet.heads[i]} className={i === 0 ? 'ord' : i === 3 ? 'money' : undefined}>{cell}</td>)}
-                  </tr>
-                )),
-              ])}
+              {sheet.groups.flatMap((group) => {
+                const rows = group.rows.length ? group.rows : [{ ord: 0, ref: '', parties: '', value: '', type: '', status: '', next: '', obs: '' }];
+                return [
+                  <tr key={group.court}><td className="banner" colSpan={8}>{group.court}</td></tr>,
+                  ...rows.map((row) => (
+                    <tr key={`${group.court}-${row.ord}-${row.ref}`}>
+                      {cells(row).map((cell, i) => <td key={sheet.heads[i].join('-')} className={i === 0 ? 'ord' : i === 3 ? 'money' : undefined}>{cell}</td>)}
+                    </tr>
+                  )),
+                ];
+              })}
             </tbody>
           </table>
         </div>
