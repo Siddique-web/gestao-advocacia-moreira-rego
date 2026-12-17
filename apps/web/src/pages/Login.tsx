@@ -30,6 +30,7 @@ export default function Login() {
           <button className="btn" disabled={busy}>{busy ? t('entering') : t('enter')}</button>
           {(error || initError) && <div className="alert" style={{ gridColumn: 'auto' }}>{error || initError}</div>}
         </div>
+        {store.provider.mode === 'demo' && <p className="muted" style={{ marginTop: 14 }}>{lang === 'en' ? 'This device keeps its own copy. The shared office starts after Supabase is connected.' : 'Este aparelho guarda uma cópia só dele. O escritório partilhado começa quando o Supabase estiver ligado.'}</p>}
       </form>
     </div>
   );

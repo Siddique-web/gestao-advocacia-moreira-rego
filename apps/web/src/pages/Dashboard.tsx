@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  URGENCY_LABEL, dashboardMetrics, formatCompactMZN, formatDate, formatMZN, formatTime,
+  URGENCY_LABEL, dashboardMetrics, formatCompactMZN, formatDate, formatDateTime, formatMZN, formatTime,
   invoiceStatus, periodRange, provisionTotals, useDb, usePermission, type PeriodPreset,
 } from '@adv/shared';
 import { Badge, CHART_COLORS, Card, Empty, urgencyTone } from '../components/ui';
@@ -42,6 +42,10 @@ export default function Dashboard() {
   const first = useRef(true);
   useEffect(() => { if (first.current) { first.current = false; return; } setUpdated(new Date()); }, [db]);
   const showFinance = can('finance');
+  const feed = useMemo(() => db.activity
+    .filter((a) => a.entity !== 'invoices' || showFinance)
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 12), [db.activity, showFinance]);
   const caseName = (id?: string) => db.cases.find((c) => c.id === id)?.number;
 
   const billing = useMemo(() => {
@@ -161,6 +165,18 @@ export default function Dashboard() {
           </div>
         </Card>
       )}
+      <Card title={lang === 'en' ? 'What the team did' : 'O que a equipa fez'}>
+        {feed.length === 0 ? <Empty text={lang === 'en' ? 'Nothing yet. A change made by anyone appears here for the whole office.' : 'Ainda não há movimentos. O que uma pessoa alterar aparece aqui para todo o escritório.'} /> : feed.map((a) => {
+          const who = db.members.find((m) => m.id === a.authorId)?.name ?? (lang === 'en' ? 'Someone' : 'Alguém');
+          const kind = a.entity === 'tasks' ? (lang === 'en' ? 'Task' : 'Tarefa') : a.entity === 'cases' ? (lang === 'en' ? 'Case' : 'Processo') : a.entity === 'invoices' ? (lang === 'en' ? 'Invoice' : 'Fatura') : (lang === 'en' ? 'Deadline' : 'Prazo');
+          return (
+            <div className="list-item" key={a.id}>
+              <div><strong>{who}</strong><div className="muted">{kind} · {a.title} · {a.from ? `${a.from} → ${a.to}` : a.to}</div></div>
+              <span className="muted">{formatDateTime(a.at)}</span>
+            </div>
+          );
+        })}
+      </Card>
       <Card title="Clientes por província">
         {provinces.length === 0 ? <Empty text="Sem clientes." /> : (
           <div className="table-wrap"><table className="cards">
