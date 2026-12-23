@@ -5,8 +5,41 @@ self.addEventListener('activate', (event) => {
     const keys = await caches.keys();
     await Promise.all(keys.map((key) => caches.delete(key)));
     await self.clients.claim();
+    await flushDue();
   })());
 });
+
+function openPlan() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('adv-alerts', 1);
+    req.onupgradeneeded = () => { req.result.createObjectStore('plan'); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function savePlan(alerts) {
+  const db = await openPlan();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('plan', 'readwrite');
+    tx.objectStore('plan').put(alerts, 'current');
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+async function loadPlan() {
+  const db = await openPlan();
+  const alerts = await new Promise((resolve, reject) => {
+    const tx = db.transaction('plan', 'readonly');
+    const req = tx.objectStore('plan').get('current');
+    req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+    req.onerror = () => reject(req.error);
+  });
+  db.close();
+  return alerts;
+}
 
 function show(title, body, tag, when) {
   const opts = { body, tag, renotify: true, data: { tag } };
@@ -18,13 +51,30 @@ function show(title, body, tag, when) {
   return Promise.resolve();
 }
 
+async function flushDue() {
+  const alerts = await loadPlan();
+  const now = Date.now();
+  await Promise.all(alerts.map((a) => {
+    const when = new Date(a.when).getTime();
+    if (!Number.isFinite(when) || when > now + 15000) return Promise.resolve();
+    return show(a.title, a.body, a.id, when);
+  }));
+}
+
 self.addEventListener('message', (event) => {
   const data = event.data || {};
+  if (data.type === 'flush') {
+    event.waitUntil(flushDue());
+    return;
+  }
   if (data.type !== 'schedule' || !Array.isArray(data.alerts)) return;
-  event.waitUntil(Promise.all(data.alerts.map((a) => {
-    const when = new Date(a.when).getTime();
-    return show(a.title, a.body, a.id, Number.isFinite(when) ? when : Date.now());
-  })));
+  event.waitUntil((async () => {
+    await savePlan(data.alerts);
+    await Promise.all(data.alerts.map((a) => {
+      const when = new Date(a.when).getTime();
+      return show(a.title, a.body, a.id, Number.isFinite(when) ? when : Date.now());
+    }));
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {

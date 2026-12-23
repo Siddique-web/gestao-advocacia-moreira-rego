@@ -16,7 +16,7 @@ export const PERMISSIONS: Record<Role, Partial<Record<Resource, Action[]>>> = {
   },
   advogado: {
     dashboard: [R], clients: [R, C, U], cases: [R, C, U], tasks: ALL, calendar: ALL,
-    documents: ALL, finance: [R], team: [R], reports: [R], provision: ALL,
+    documents: ALL, finance: [R, C, U], team: [R], reports: [R], provision: ALL,
   },
   estagiario: {
     dashboard: [R], clients: [R], cases: [R], tasks: [R, C, U], calendar: [R, C, U],

@@ -264,7 +264,7 @@ begin
       or (resource = 'tasks' and action in ('read', 'create', 'update', 'delete'))
       or (resource = 'calendar' and action in ('read', 'create', 'update', 'delete'))
       or (resource = 'documents' and action in ('read', 'create', 'update', 'delete'))
-      or (resource = 'finance' and action = 'read')
+      or (resource = 'finance' and action in ('read', 'create', 'update'))
       or (resource = 'team' and action = 'read')
       or (resource = 'reports' and action = 'read')
       or (resource = 'provision' and action in ('read', 'create', 'update', 'delete'));
