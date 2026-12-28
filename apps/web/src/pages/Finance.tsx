@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
   PERIOD_LABEL, clientDebts, dashboardMetrics, formatCompactMZN, formatDate, formatDateTime, formatMZN, invoiceStatus, monthlySeries, parseMZN,
-  periodRange, todayISO, addDays, useDb, usePermission, useStore, type Invoice, type PeriodPreset, type Transaction,
+  daysUntil, periodRange, todayISO, addDays, useDb, usePermission, useStore, type Invoice, type PeriodPreset, type Transaction,
 } from '@adv/shared';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Badge, Card, Empty, Field, Input, Modal, PageHeader, Stat, invoiceTone, useAsync, useDraft } from '../components/ui';
@@ -30,20 +30,31 @@ export default function Finance() {
           {writable && <button className="btn gold" onClick={() => setTx({ type: 'despesa', date: todayISO(), category: 'Outros' })}>+ Movimento</button>}
           {writable && <button className="btn" onClick={() => setInv({ issueDate: todayISO(), dueDate: addDays(todayISO(), 30), status: 'Pendente de Pagamento' })}>+ Fatura</button>}
         </>} />
-      <Card title="Quem ainda não pagou" actions={<span className="muted">{debts.length === 0 ? 'Nenhuma dívida em aberto' : `${debts.length} cliente(s)`}</span>}>
-        {debts.length === 0 ? <Empty text="Todos os clientes com fatura estão em dia." /> : debts.map((d) => (
-          <div className="list-item debt" key={d.client.id}>
-            <div>
-              <strong>{d.client.name}</strong>
-              <div className="muted">{d.lawyers} · fatura mais antiga vence {formatDate(d.oldestDue)}{d.overdue ? ` · vencido ${formatMZN(d.overdue)}` : ''}</div>
-              <div className="muted">{d.invoices.map((i) => `${i.number} (${invoiceStatus(i)})`).join(' · ')}</div>
-            </div>
-            <div className="row gap wrap">
-              <strong>{formatMZN(d.total)}</strong>
-              {can('finance', 'update') && d.invoices[0] && <button className="btn small" onClick={() => run(() => store.markInvoicePaid(d.invoices[0]))}>Pagar {d.invoices[0].number}</button>}
-            </div>
-          </div>
-        ))}
+      <Card title="Planilha de clientes sem pagar" actions={<span className="muted">{debts.length === 0 ? 'Nenhuma dívida em aberto' : `${debts.length} cliente(s)`}</span>}>
+        {debts.length === 0 ? <Empty text="Todos os clientes com fatura estão em dia." /> : (
+          <div className="table-wrap"><table className="cards">
+            <thead><tr><th>Cliente</th><th>Faturas</th><th>Valor em dívida</th><th>Devia pagar até</th><th>Dias sem pagar</th><th>Dias após o vencimento</th><th>Estado</th><th>Advogado</th><th /></tr></thead>
+            <tbody>{debts.map((d) => {
+              const oldest = d.invoices[0];
+              const late = Math.max(0, -daysUntil(d.oldestDue));
+              const openDays = oldest ? Math.max(0, -daysUntil(oldest.issueDate)) : 0;
+              const overdue = d.invoices.some((i) => invoiceStatus(i) === 'Vencido');
+              return (
+                <tr key={d.client.id} className="debt">
+                  <td data-label="Cliente"><strong>{d.client.name}</strong><div className="muted">{d.client.phone ?? d.client.email ?? 'Sem contacto'}</div></td>
+                  <td data-label="Faturas">{d.invoices.map((i) => `${i.number} · ${formatMZN(i.amount)} · vence ${formatDate(i.dueDate)}`).join(' | ')}</td>
+                  <td data-label="Valor em dívida"><strong>{formatMZN(d.total)}</strong>{d.overdue ? <div className="muted">Vencido {formatMZN(d.overdue)}</div> : null}</td>
+                  <td data-label="Devia pagar até">{formatDate(d.oldestDue)}</td>
+                  <td data-label="Dias sem pagar">{openDays}</td>
+                  <td data-label="Dias após o vencimento">{late}</td>
+                  <td data-label="Estado"><Badge tone={overdue ? 'red' : 'amber'}>{overdue ? 'Vencido' : 'Pendente de Pagamento'}</Badge></td>
+                  <td data-label="Advogado">{d.lawyers}</td>
+                  <td data-label="Ações">{can('finance', 'update') && oldest && <button className="btn small" onClick={() => run(() => store.markInvoicePaid(oldest))}>Marcar paga {oldest.number}</button>}</td>
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
+        )}
       </Card>
       <div className="grid g4" style={{ marginBottom: 16 }}>
         <Stat label="Receita total" value={formatMZN(m.revenue)} tone="green" />
@@ -77,29 +88,48 @@ export default function Finance() {
   );
 }
 
+function nextInvoiceNumber(invoices: Invoice[]) {
+  const year = todayISO().slice(0, 4);
+  const used = invoices.map((i) => {
+    const m = i.number.match(new RegExp(`^FT-${year}/(\\d+)$`));
+    return m ? Number(m[1]) : 0;
+  });
+  return `FT-${year}/${String(Math.max(0, ...used) + 1).padStart(3, '0')}`;
+}
+
 function InvoiceForm({ initial, onClose }: { initial: Partial<Invoice>; onClose: () => void }) {
   const db = useDb(); const store = useStore();
-  const [d, set] = useDraft<Partial<Invoice>>({ ...initial, number: initial.number ?? `FT-${todayISO().slice(0, 4)}/${String(db.invoices.length + 1).padStart(3, '0')}` });
+  const [d, set] = useDraft<Partial<Invoice>>({ ...initial, number: initial.number ?? nextInvoiceNumber(db.invoices) });
   const [amount, setAmount] = useState(String(initial.amount ?? '').replace('.', ','));
   const [errs, setErrs] = useState<Record<string, string>>({});
   const { busy, error, run } = useAsync();
   function submit(e: FormEvent) {
     e.preventDefault(); const x: Record<string, string> = {};
+    if (!d.number?.trim()) x.number = 'Indique o número';
     if (!d.clientId) x.clientId = 'Selecione o cliente'; if (parseMZN(amount) <= 0) x.amount = 'Valor inválido';
+    if (!d.issueDate) x.issueDate = 'Indique a emissão'; if (!d.dueDate) x.dueDate = 'Indique o vencimento';
     setErrs(x); if (Object.keys(x).length) return;
-    void run(async () => { await store.save('invoices', { ...d, amount: parseMZN(amount) }); onClose(); });
+    void run(async () => {
+      await store.save('invoices', {
+        ...d, number: d.number!.trim(), amount: parseMZN(amount),
+        status: d.status === 'Pago' ? 'Pago' : 'Pendente de Pagamento',
+      });
+      onClose();
+    });
   }
   const cases = db.cases.filter((c) => !d.clientId || c.clientId === d.clientId);
+  const unpaid = !d.id && d.clientId ? db.invoices.filter((i) => i.clientId === d.clientId && invoiceStatus(i) !== 'Pago') : [];
   return (
     <Modal title={d.id ? 'Editar fatura' : 'Nova fatura'} onClose={onClose}>
       <form className="form" onSubmit={submit}>
-        <Field label="Nº da fatura"><Input value={d.number ?? ''} onChange={(e) => set('number', e.target.value)} /></Field>
+        <Field label="Nº da fatura" error={errs.number}><Input value={d.number ?? ''} onChange={(e) => set('number', e.target.value)} /></Field>
         <Field label="Valor (MZN)" error={errs.amount}><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
         <Field label="Cliente" error={errs.clientId}><select className="input" value={d.clientId ?? ''} onChange={(e) => { set('clientId', e.target.value); set('caseId', undefined); }}><option value="">Selecione…</option>{db.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
         <Field label="Processo"><select className="input" value={d.caseId ?? ''} onChange={(e) => set('caseId', e.target.value || undefined)}><option value="">—</option>{cases.map((c) => <option key={c.id} value={c.id}>{c.number}</option>)}</select></Field>
-        <Field label="Emissão"><Input type="date" value={d.issueDate ?? ''} onChange={(e) => set('issueDate', e.target.value)} /></Field>
-        <Field label="Vencimento"><Input type="date" value={d.dueDate ?? ''} onChange={(e) => set('dueDate', e.target.value)} /></Field>
+        <Field label="Emissão" error={errs.issueDate}><Input type="date" value={d.issueDate ?? ''} onChange={(e) => set('issueDate', e.target.value)} /></Field>
+        <Field label="Vencimento" error={errs.dueDate}><Input type="date" value={d.dueDate ?? ''} onChange={(e) => set('dueDate', e.target.value)} /></Field>
         <Field label="Descrição" span><Input value={d.description ?? ''} onChange={(e) => set('description', e.target.value)} /></Field>
+        {unpaid.length > 0 && <div className="alert span2">Este cliente ainda não pagou {unpaid.length === 1 ? 'a fatura anterior' : `${unpaid.length} faturas`}: {unpaid.map((i) => `${i.number}, ${formatMZN(i.amount)}, devia ser paga até ${formatDate(i.dueDate)} (${invoiceStatus(i)})`).join('; ')}. Pode criar esta fatura na mesma.</div>}
         {error && <div className="alert">{error}</div>}
         <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancelar</button><button className="btn" disabled={busy}>Guardar</button></div>
       </form>

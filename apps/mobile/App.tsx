@@ -27,6 +27,12 @@ function Root() {
   const can = usePermission();
   useEffect(() => { void st.init(); }, [st]);
   useEffect(() => {
+    if (status !== 'ready' || st.provider.mode !== 'cloud') return;
+    const pull = () => { void st.refresh().catch(() => undefined); };
+    const timer = setInterval(pull, 15000);
+    return () => clearInterval(timer);
+  }, [status, st]);
+  useEffect(() => {
     if (status !== 'ready') return;
     void syncPhoneAlerts(alertPlan(db)).catch(() => undefined);
   }, [status, db]);

@@ -17,10 +17,29 @@ function loadRead(): string[] {
   }
 }
 
-function playChime() {
+let audio: AudioContext | null = null;
+
+function audioContext() {
   const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctx) return;
-  const ctx = new Ctx();
+  if (!Ctx) return null;
+  if (!audio) audio = new Ctx();
+  return audio;
+}
+
+async function unlockAudio() {
+  const ctx = audioContext();
+  if (ctx?.state === 'suspended') {
+    try { await ctx.resume(); } catch { /* o toque volta a tentar no próximo gesto */ }
+  }
+}
+
+async function playChime() {
+  const ctx = audioContext();
+  if (!ctx) return false;
+  if (ctx.state === 'suspended') {
+    try { await ctx.resume(); } catch { return false; }
+  }
+  if (ctx.state !== 'running') return false;
   const o = ctx.createOscillator();
   const g = ctx.createGain();
   o.type = 'sine';
@@ -32,7 +51,7 @@ function playChime() {
   o.connect(g); g.connect(ctx.destination);
   o.start();
   o.stop(ctx.currentTime + 0.72);
-  o.onended = () => void ctx.close();
+  return true;
 }
 
 async function armDevice(alerts: { id: string; title: string; body: string; when: string }[], ask = false) {
@@ -40,7 +59,7 @@ async function armDevice(alerts: { id: string; title: string; body: string; when
   if (ask && Notification.permission === 'default') await Notification.requestPermission();
   if (Notification.permission !== 'granted') return Notification.permission;
   const reg = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
-  const payload = alerts.slice(0, 60);
+  const payload = [...alerts].sort((a, b) => a.when.localeCompare(b.when)).slice(0, 120);
   reg.active?.postMessage({ type: 'schedule', alerts: payload });
   const ready = await navigator.serviceWorker.ready;
   ready.active?.postMessage({ type: 'schedule', alerts: payload });
@@ -48,7 +67,7 @@ async function armDevice(alerts: { id: string; title: string; body: string; when
   return Notification.permission;
 }
 
-function fireDue(plan: { id: string; title: string; body: string; when: string }[], sound: boolean) {
+async function fireDue(plan: { id: string; title: string; body: string; when: string }[], sound: boolean) {
   const now = Date.now();
   let fired: string[] = [];
   try { fired = JSON.parse(localStorage.getItem(FIRED) || '[]'); } catch { fired = []; }
@@ -57,10 +76,11 @@ function fireDue(plan: { id: string; title: string; body: string; when: string }
     return Number.isFinite(when) && when <= now && !fired.includes(a.id);
   });
   if (due.length === 0) return;
-  if (sound) playChime();
   if ('Notification' in window && Notification.permission === 'granted') {
     for (const a of due.slice(0, 5)) new Notification(a.title, { body: a.body, tag: a.id });
   }
+  const rang = sound ? await playChime() : true;
+  if (sound && !rang) return;
   localStorage.setItem(FIRED, JSON.stringify([...fired, ...due.map((a) => a.id)].slice(-200)));
 }
 
@@ -73,6 +93,7 @@ export default function Alerts() {
   const [open, setOpen] = useState(false);
   const [readIds, setReadIds] = useState(loadRead);
   const [perm, setPerm] = useState(() => ('Notification' in window ? Notification.permission : 'denied'));
+  const [soundTick, setSoundTick] = useState(0);
   useEffect(() => {
     const sync = () => setPrefs(readAlertPrefs());
     window.addEventListener('adv-alert-prefs', sync);
@@ -115,12 +136,14 @@ export default function Alerts() {
     try { heard = JSON.parse(sessionStorage.getItem(SOUNDED) || '[]'); } catch { heard = []; }
     const fresh = ringing.filter((a) => !heard.includes(a.id));
     if (fresh.length === 0) return;
-    playChime();
-    sessionStorage.setItem(SOUNDED, JSON.stringify([...heard, ...fresh.map((a) => a.id)]));
-    if ('Notification' in window && Notification.permission === 'granted') {
-      for (const a of fresh.slice(0, 3)) new Notification(a.title, { body: a.body, tag: a.id });
-    }
-  }, [ringing, prefs.sound]);
+    void playChime().then((rang) => {
+      if (!rang) return;
+      sessionStorage.setItem(SOUNDED, JSON.stringify([...heard, ...fresh.map((a) => a.id)]));
+      if ('Notification' in window && Notification.permission === 'granted') {
+        for (const a of fresh.slice(0, 3)) new Notification(a.title, { body: a.body, tag: a.id });
+      }
+    });
+  }, [ringing, prefs.sound, soundTick]);
 
   useEffect(() => {
     const key = plan.map((a) => a.id + a.when).join('|');
@@ -128,11 +151,19 @@ export default function Alerts() {
       sessionStorage.setItem('adv.alert.armed', key);
       void armDevice(plan).then((next) => { if (next) setPerm(next); });
     }
-    fireDue(plan, prefs.sound);
-    const timer = window.setInterval(() => fireDue(plan, prefs.sound), 30000);
-    const wake = () => { fireDue(plan, prefs.sound); void armDevice(plan); };
+    void fireDue(plan, prefs.sound);
+    const timer = window.setInterval(() => { void fireDue(plan, prefs.sound); }, 30000);
+    const wake = () => { void unlockAudio().then(() => { void fireDue(plan, prefs.sound); setSoundTick((n) => n + 1); }); };
+    const next = plan.map((a) => new Date(a.when).getTime()).filter((t) => t > Date.now()).sort((a, b) => a - b)[0];
+    const soon = next && next - Date.now() < 86400000 ? window.setTimeout(() => { void fireDue(plan, prefs.sound); }, next - Date.now() + 400) : 0;
     document.addEventListener('visibilitychange', wake);
-    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', wake); };
+    window.addEventListener('pointerdown', wake);
+    return () => {
+      window.clearInterval(timer);
+      if (soon) window.clearTimeout(soon);
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('pointerdown', wake);
+    };
   }, [plan, prefs.sound]);
 
   return (

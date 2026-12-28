@@ -10,7 +10,7 @@ export default function Documents() {
   const [q, setQ] = useState(''); const [cat, setCat] = useState(''); const [open, setOpen] = useState(false);
   const { error, run, setError } = useAsync();
   const who = (id?: string) => db.members.find((m) => m.id === id)?.name ?? '—';
-  const list = useMemo(() => { const n = normalize(q); return db.documents.filter((d) => (!cat || d.category === cat) && (!n || normalize(d.name).includes(n) || normalize(db.clients.find((c) => c.id === d.clientId)?.name).includes(n))).sort((a, b) => b.createdAt.localeCompare(a.createdAt)); }, [db.documents, db.clients, q, cat]);
+  const list = useMemo(() => { const n = normalize(q); return db.documents.filter((d) => (!cat || d.category === cat) && (!n || normalize(d.name).includes(n) || normalize(db.clients.find((c) => c.id === d.clientId)?.name).includes(n) || normalize(db.members.find((m) => m.id === d.uploadedBy)?.name).includes(n))).sort((a, b) => b.createdAt.localeCompare(a.createdAt)); }, [db.documents, db.clients, db.members, q, cat]);
 
   async function download(path: string, name: string) {
     setError('');
@@ -19,7 +19,7 @@ export default function Documents() {
 
   return (
     <>
-      <PageHeader title={t('docs_title')} subtitle={t('docs_sub')}
+      <PageHeader title={t('docs_title')} subtitle={`${db.documents.length} documento(s) da equipa, de qualquer advogado, sem exceção.`}
         actions={can('documents', 'create') && <button className="btn" onClick={() => setOpen(true)}>+ Carregar documento</button>} />
       <div className="toolbar">
         <input className="input" placeholder="Pesquisar documento ou cliente…" value={q} onChange={(e) => setQ(e.target.value)} />

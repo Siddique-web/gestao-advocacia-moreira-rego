@@ -117,11 +117,14 @@ export function officeAlerts(db: Database, fallbackDays: number | number[] = DEF
     if (st === 'Pago') continue;
     const days = daysUntil(i.dueDate);
     const name = clientName(i.clientId) ?? copy.client;
+    const late = days < 0
+      ? (lang === 'en' ? `The due date ${formatDate(i.dueDate)} has passed.` : `A data limite ${formatDate(i.dueDate)} já passou.`)
+      : (lang === 'en' ? `Due on ${formatDate(i.dueDate)}.` : `Devia ser paga até ${formatDate(i.dueDate)}.`);
     out.push({
       id: `i:${i.id}`, kind: 'divida',
       title: `${name} ${copy.owes} ${formatMZN(i.amount)}`,
-      body: `${copy.invoice} ${i.number}: ${whenText(days, lang)} (${copy.due} ${formatDate(i.dueDate)}).${caseNumber(i.caseId) ? ` ${copy.process} ${caseNumber(i.caseId)}.` : ''}`,
-      days, due: i.dueDate, href: '/financeiro', sound: hitsDay(days, leads), caseId: i.caseId, clientId: i.clientId,
+      body: `${copy.invoice} ${i.number}. ${late} ${whenText(days, lang)}. ${copy.value} ${formatMZN(i.amount)}.${caseNumber(i.caseId) ? ` ${copy.process} ${caseNumber(i.caseId)}.` : ''}`,
+      days, due: i.dueDate, href: '/financeiro', sound: days < 0 || hitsDay(days, leads), caseId: i.caseId, clientId: i.clientId,
     });
   }
 
@@ -143,7 +146,6 @@ export function alertPlan(db: Database, fallbackDays: number | number[] = DEFAUL
   const name = (id?: string) => db.clients.find((c) => c.id === id)?.name;
   const add = (id: string, title: string, body: string, due: string, lead: number) => {
     const when = alertFireDate(due, lead);
-    if (daysUntil(due) < -30 && when.getTime() < Date.now()) return;
     plans.push({ id, title, body, when: when.toISOString() });
   };
   for (const e of db.events) {
@@ -160,9 +162,12 @@ export function alertPlan(db: Database, fallbackDays: number | number[] = DEFAUL
   }
   for (const i of db.invoices) {
     if (invoiceStatus(i) === 'Pago') continue;
-    for (const lead of leads) add(`i:${i.id}:${lead}`, `${name(i.clientId) ?? 'Cliente'} ainda não pagou`, `Fatura ${i.number}: ${formatMZN(i.amount)}. Não deixe esta dívida esquecida.`, i.dueDate, lead);
+    for (const lead of leads) add(`i:${i.id}:${lead}`, `${name(i.clientId) ?? 'Cliente'} ainda não pagou`, `Fatura ${i.number}: ${formatMZN(i.amount)}. Devia ser paga até ${i.dueDate}. Não deixe esta dívida esquecida.`, i.dueDate, lead);
+    if (invoiceStatus(i) === 'Vencido') {
+      add(`i:${i.id}:late`, `${name(i.clientId) ?? 'Cliente'} ainda não pagou`, `Fatura ${i.number}: ${formatMZN(i.amount)}. A data limite ${i.dueDate} já passou.`, i.dueDate, 0);
+    }
   }
-  return plans.slice(0, 80);
+  return plans.sort((a, b) => a.when.localeCompare(b.when)).slice(0, 120);
 }
 
 export interface ClientDebt {

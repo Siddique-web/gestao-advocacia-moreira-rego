@@ -26,6 +26,7 @@ const fromRow = (r: Record<string, any>) => {
 };
 const explain = (message: string, code?: string) => {
   if (code === '23503') return 'Este registo ainda está ligado a outro. Retire essa ligação antes de eliminar.';
+  if (code === '23505') return 'Já existe um registo com este número. Use outro número.';
   if (code === '42501' || /row-level security/i.test(message)) return 'Sem permissão para executar esta ação.';
   if (/email not confirmed/i.test(message)) return 'Esta conta ainda não foi confirmada no Supabase.';
   if (/jwt|not authenticated/i.test(message)) return 'A sessão expirou. Entre outra vez.';
@@ -101,17 +102,36 @@ export function createSupabaseProvider(client: SupabaseClient, bucket = 'documen
         }
         if (p.new?.id) listener({ table, type: 'upsert', row: fromRow(p.new) });
       };
-      const ch = client.channel('adv-office-' + uid());
-      for (const name of TABLES) {
-        ch.on('postgres_changes', { event: '*', schema: 'public', table: TABLE_DB[name], filter: orgId ? `org_id=eq.${orgId}` : undefined }, onChange);
-      }
       const realtime = client.realtime as { setAuth?: (token: string) => Promise<void> | void };
       let stopped = false;
-      void client.auth.getSession().then(({ data }) => {
-        const token = data.session?.access_token;
-        if (token && realtime.setAuth) return realtime.setAuth(token);
-      }).finally(() => { if (!stopped) ch.subscribe(); });
-      return () => { stopped = true; void client.removeChannel(ch); };
+      let channel: ReturnType<SupabaseClient['channel']> | null = null;
+      let retry = 0;
+      const start = () => {
+        if (stopped) return;
+        if (channel) void client.removeChannel(channel);
+        channel = client.channel('adv-office-' + uid());
+        for (const name of TABLES) {
+          channel.on('postgres_changes', { event: '*', schema: 'public', table: TABLE_DB[name], filter: orgId ? `org_id=eq.${orgId}` : undefined }, onChange);
+        }
+        void client.auth.getSession().then(({ data }) => {
+          const token = data.session?.access_token;
+          if (token && realtime.setAuth) return realtime.setAuth(token);
+        }).finally(() => {
+          if (stopped || !channel) return;
+          channel.subscribe((status) => {
+            if (stopped) return;
+            if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              retry = globalThis.setTimeout(start, 4000) as unknown as number;
+            }
+          });
+        });
+      };
+      start();
+      return () => {
+        stopped = true;
+        if (retry) globalThis.clearTimeout(retry);
+        if (channel) void client.removeChannel(channel);
+      };
     },
     async uploadFile(input: UploadInput) {
       if (!input.blob) throw new Error('Ficheiro inválido.');

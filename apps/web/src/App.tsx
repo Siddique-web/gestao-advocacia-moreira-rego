@@ -32,6 +32,19 @@ export default function App() {
   const store = useStore();
   const { status } = useAppState();
   useEffect(() => { void store.init(); }, [store]);
+  useEffect(() => {
+    if (status !== 'ready' || store.provider.mode !== 'cloud') return;
+    const pull = () => { void store.refresh().catch(() => undefined); };
+    const timer = window.setInterval(pull, 15000);
+    const wake = () => { if (document.visibilityState === 'visible') pull(); };
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('focus', pull);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('focus', pull);
+    };
+  }, [status, store]);
 
   if (status !== 'ready') return <Login />;
 

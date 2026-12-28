@@ -18,6 +18,7 @@ export class AppStore {
   private state: AppState = { status: 'loading', session: null, data: emptyDb(), error: null };
   private listeners = new Set<() => void>();
   private unsubscribeRealtime?: () => void;
+  private rev = 0;
 
   constructor(readonly provider: DataProvider) {}
 
@@ -67,6 +68,15 @@ export class AppStore {
     this.set({ session: null, data: emptyDb(), status: 'signedOut' });
   }
 
+  /** Volta a ler a nuvem para todas as contas verem o que outra pessoa acabou de gravar. */
+  async refresh() {
+    if (this.state.status !== 'ready' || !this.state.session) return;
+    const started = this.rev;
+    const data = await this.provider.loadAll();
+    if (this.state.status !== 'ready' || this.rev !== started) return;
+    this.set({ data });
+  }
+
   /** Aplica uma alteração (local ou vinda do tempo real) — idempotente. */
   apply(c: Change) {
     const data: any = { ...this.state.data };
@@ -79,6 +89,7 @@ export class AppStore {
     data[c.table] = list;
     let session = this.state.session;
     if (c.table === 'members' && c.type === 'upsert' && session && c.row.id === session.id) session = c.row;
+    this.rev += 1;
     this.set({ data, session });
   }
 

@@ -70,7 +70,8 @@ self.addEventListener('message', (event) => {
   if (data.type !== 'schedule' || !Array.isArray(data.alerts)) return;
   event.waitUntil((async () => {
     await savePlan(data.alerts);
-    await Promise.all(data.alerts.map((a) => {
+    const ordered = [...data.alerts].sort((a, b) => String(a.when).localeCompare(String(b.when)));
+    await Promise.all(ordered.map((a) => {
       const when = new Date(a.when).getTime();
       return show(a.title, a.body, a.id, Number.isFinite(when) ? when : Date.now());
     }));

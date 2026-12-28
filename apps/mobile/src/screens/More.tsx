@@ -25,9 +25,9 @@ export default function More() {
         <Card key={m.id}><Row between><Text style={{ fontWeight: '700', color: C.text }}>{m.name}</Text><Badge tone="blue">{ROLE_LABEL[m.role]}</Badge></Row>
           {m.professionalId ? <Text style={s.muted}>Cédula/OAM: {m.professionalId}</Text> : null}
           <Text style={{ color: C.text, marginTop: 4 }}>{activeCases} casos ativos ({totalCases} no total) · {openTasks} tarefas abertas</Text></Card>))}
-      {tab === 'Documentos' && db.documents.map((d) => (
-        <Card key={d.id}><Text style={{ fontWeight: '600', color: C.text }}>{d.name}</Text><Text style={s.muted}>{d.category} · v{d.version} · {formatBytes(d.size)} · {formatDate(d.createdAt)}</Text>
-          <View style={{ marginTop: 8 }}><Btn kind="ghost" title="Abrir / Descarregar" onPress={() => void run(async () => { await Linking.openURL(await store.getDownloadUrl(d.storagePath)); })} /></View></Card>))}
+      {tab === 'Documentos' && (db.documents.length === 0 ? <Text style={s.muted}>Nenhum documento da equipa.</Text> : db.documents.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((d) => (
+        <Card key={d.id}><Text style={{ fontWeight: '600', color: C.text }}>{d.name}</Text><Text style={s.muted}>{d.category} · v{d.version} · {formatBytes(d.size)} · {formatDate(d.createdAt)} · {db.members.find((m) => m.id === d.uploadedBy)?.name ?? 'Equipa'}</Text>
+          <View style={{ marginTop: 8 }}><Btn kind="ghost" title="Abrir / Descarregar" onPress={() => void run(async () => { await Linking.openURL(await store.getDownloadUrl(d.storagePath)); })} /></View></Card>)))}
       {tab === 'Prazos' && db.events.filter((e) => !e.done).sort((a, b) => a.startAt.localeCompare(b.startAt)).map((e) => (
         <Card key={e.id}><Text style={{ fontWeight: '600', color: C.text }}>{e.title}</Text><Text style={s.muted}>{formatDate(e.startAt)} · {e.type}</Text></Card>))}
     </Screen>
