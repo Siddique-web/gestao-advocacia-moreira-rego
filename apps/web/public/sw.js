@@ -42,7 +42,7 @@ async function loadPlan() {
 }
 
 function show(title, body, tag, when) {
-  const opts = { body, tag, renotify: true, data: { tag } };
+  const opts = { body, tag, renotify: true, data: { tag, href: './' } };
   const Trigger = self.TimestampTrigger;
   if (when > Date.now() + 15000 && typeof Trigger === 'function') {
     return self.registration.showNotification(title, { ...opts, showTrigger: new Trigger(when) });
@@ -78,11 +78,30 @@ self.addEventListener('message', (event) => {
   })());
 });
 
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag === 'adv-alerts') event.waitUntil(flushDue());
+});
+
+self.addEventListener('push', (event) => {
+  let payload = { title: 'Moreira Rêgo', body: 'Há um aviso do escritório.', tag: 'adv-push', href: './' };
+  try { payload = { ...payload, ...(event.data ? event.data.json() : {}) }; } catch { /* o aviso segue com o texto geral */ }
+  event.waitUntil(self.registration.showNotification(payload.title, {
+    body: payload.body,
+    tag: payload.tag,
+    renotify: true,
+    data: { href: payload.href || './' },
+  }));
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const href = event.notification.data?.href || './';
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     const open = list.find((c) => 'focus' in c);
-    if (open) return open.focus();
-    return self.clients.openWindow('./');
+    if (open) {
+      if ('navigate' in open && href && href !== './') open.navigate(href);
+      return open.focus();
+    }
+    return self.clients.openWindow(href);
   }));
 });

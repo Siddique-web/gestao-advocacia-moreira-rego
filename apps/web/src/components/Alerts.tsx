@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { alertPlan, officeAlerts, useDb, type OfficeAlert } from '@adv/shared';
-import { readAlertPrefs } from '../alertPrefs';
+import { activityNotice, alertPlan, formatDateTime, officeAlerts, useDb, useSession, type OfficeAlert } from '@adv/shared';
+import { prefsFromMember, readAlertPrefs, writeAlertPrefs } from '../alertPrefs';
+import { enableOfficePush, pushTeamUpdate, showOfficeNotice } from '../push';
 import { useI18n } from '../i18n';
 
 const SOUNDED = 'adv.alert.sounded';
 const READ = 'adv.alert.read';
+const READ_TEAM = 'adv.activity.read';
 const FIRED = 'adv.alert.fired';
+const PUSHED = 'adv.activity.pushed';
 
-function loadRead(): string[] {
+function loadIds(key: string): string[] {
   try {
-    const raw = JSON.parse(localStorage.getItem(READ) || '[]');
+    const raw = JSON.parse(localStorage.getItem(key) || '[]');
     return Array.isArray(raw) ? raw.filter((id) => typeof id === 'string') : [];
   } catch {
     return [];
@@ -64,6 +67,9 @@ async function armDevice(alerts: { id: string; title: string; body: string; when
   const ready = await navigator.serviceWorker.ready;
   ready.active?.postMessage({ type: 'schedule', alerts: payload });
   ready.active?.postMessage({ type: 'flush' });
+  const periodic = ready as ServiceWorkerRegistration & { periodicSync?: { register: (tag: string, opts: { minInterval: number }) => Promise<void> } };
+  try { await periodic.periodicSync?.register('adv-alerts', { minInterval: 15 * 60 * 1000 }); } catch { /* o navegador pode não acordar sozinho */ }
+  await enableOfficePush().catch(() => false);
   return Notification.permission;
 }
 
@@ -76,9 +82,7 @@ async function fireDue(plan: { id: string; title: string; body: string; when: st
     return Number.isFinite(when) && when <= now && !fired.includes(a.id);
   });
   if (due.length === 0) return;
-  if ('Notification' in window && Notification.permission === 'granted') {
-    for (const a of due.slice(0, 5)) new Notification(a.title, { body: a.body, tag: a.id });
-  }
+  for (const a of due.slice(0, 5)) await showOfficeNotice(a.title, a.body, a.id, '/');
   const rang = sound ? await playChime() : true;
   if (sound && !rang) return;
   localStorage.setItem(FIRED, JSON.stringify([...fired, ...due.map((a) => a.id)].slice(-200)));
@@ -86,12 +90,16 @@ async function fireDue(plan: { id: string; title: string; body: string; when: st
 
 export default function Alerts() {
   const db = useDb();
+  const me = useSession();
   const { lang } = useI18n();
   const navigate = useNavigate();
   const box = useRef<HTMLDivElement>(null);
+  const primed = useRef(false);
+  const known = useRef<Set<string>>(new Set());
   const [prefs, setPrefs] = useState(readAlertPrefs);
   const [open, setOpen] = useState(false);
-  const [readIds, setReadIds] = useState(loadRead);
+  const [readIds, setReadIds] = useState(() => loadIds(READ));
+  const [readTeam, setReadTeam] = useState(() => loadIds(READ_TEAM));
   const [perm, setPerm] = useState(() => ('Notification' in window ? Notification.permission : 'denied'));
   const [soundTick, setSoundTick] = useState(0);
   useEffect(() => {
@@ -100,17 +108,39 @@ export default function Alerts() {
     window.addEventListener('storage', sync);
     return () => { window.removeEventListener('adv-alert-prefs', sync); window.removeEventListener('storage', sync); };
   }, []);
+  useEffect(() => {
+    const next = prefsFromMember(me?.alertDays, me?.alertSound);
+    if (!next) return;
+    setPrefs(writeAlertPrefs(next));
+  }, [me?.alertDays, me?.alertSound]);
   const alerts = useMemo(() => officeAlerts(db, prefs.days, lang), [db, prefs.days, lang]);
   const plan = useMemo(() => alertPlan(db, prefs.days), [db, prefs.days]);
+  const team = useMemo(() => [...db.activity]
+    .filter((a) => a.authorId && a.authorId !== me?.id)
+    .filter((a) => a.entity !== 'invoices' || me?.role === 'administrador' || me?.role === 'advogado' || me?.role === 'administrativo')
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 40), [db.activity, me?.id, me?.role]);
   const read = useMemo(() => new Set(readIds), [readIds]);
+  const readTeamSet = useMemo(() => new Set(readTeam), [readTeam]);
   const unread = alerts.filter((a) => !read.has(a.id));
   const seen = alerts.filter((a) => read.has(a.id));
+  const unreadTeam = team.filter((a) => !readTeamSet.has(a.id));
+  const seenTeam = team.filter((a) => readTeamSet.has(a.id));
   const ringing = unread.filter((a) => a.sound);
+  const count = unread.length + unreadTeam.length;
 
   function markRead(id: string) {
     setReadIds((prev) => {
-      const next = [...new Set([...prev, id])].filter((x) => alerts.some((a) => a.id === x));
+      const next = [...new Set([...prev, id])].slice(-300);
       localStorage.setItem(READ, JSON.stringify(next));
+      return next;
+    });
+  }
+
+  function markTeam(id: string) {
+    setReadTeam((prev) => {
+      const next = [...new Set([...prev, id])].slice(-300);
+      localStorage.setItem(READ_TEAM, JSON.stringify(next));
       return next;
     });
   }
@@ -131,6 +161,39 @@ export default function Alerts() {
   }, [open]);
 
   useEffect(() => {
+    const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+    if (count > 0) void nav.setAppBadge?.(count);
+    else void nav.clearAppBadge?.();
+  }, [count]);
+
+  useEffect(() => {
+    const ids = db.activity.map((a) => a.id);
+    if (!primed.current) {
+      primed.current = true;
+      known.current = new Set(ids);
+      return;
+    }
+    const fresh = db.activity.filter((a) => !known.current.has(a.id));
+    known.current = new Set([...known.current, ...ids]);
+    const mine = fresh.filter((a) => a.authorId === me?.id);
+    const others = fresh.filter((a) => a.authorId && a.authorId !== me?.id);
+    let pushed: string[] = [];
+    try { pushed = JSON.parse(sessionStorage.getItem(PUSHED) || '[]'); } catch { pushed = []; }
+    for (const row of mine) {
+      if (pushed.includes(row.id)) continue;
+      pushed.push(row.id);
+      void pushTeamUpdate(row.id);
+    }
+    sessionStorage.setItem(PUSHED, JSON.stringify(pushed.slice(-80)));
+    if (others.length === 0) return;
+    if (prefs.sound) void playChime();
+    for (const row of others.slice(0, 4)) {
+      const note = activityNotice(db, row, lang);
+      void showOfficeNotice(note.title, note.body, `act:${row.id}`, note.href);
+    }
+  }, [db, lang, me?.id, prefs.sound]);
+
+  useEffect(() => {
     if (!prefs.sound || ringing.length === 0) return;
     let heard: string[] = [];
     try { heard = JSON.parse(sessionStorage.getItem(SOUNDED) || '[]'); } catch { heard = []; }
@@ -139,9 +202,7 @@ export default function Alerts() {
     void playChime().then((rang) => {
       if (!rang) return;
       sessionStorage.setItem(SOUNDED, JSON.stringify([...heard, ...fresh.map((a) => a.id)]));
-      if ('Notification' in window && Notification.permission === 'granted') {
-        for (const a of fresh.slice(0, 3)) new Notification(a.title, { body: a.body, tag: a.id });
-      }
+      for (const a of fresh.slice(0, 3)) void showOfficeNotice(a.title, a.body, a.id, a.href);
     });
   }, [ringing, prefs.sound, soundTick]);
 
@@ -168,31 +229,47 @@ export default function Alerts() {
 
   return (
     <div className="menu notify" ref={box}>
-      <button type="button" className="btn ghost bell" aria-label={`Notificações, ${unread.length} por ler`} aria-expanded={open} onClick={() => { setOpen((v) => !v); void armDevice(plan, true).then((next) => { if (next) setPerm(next); }); }}>
+      <button type="button" className="btn ghost bell" aria-label={`Notificações, ${count} por ler`} aria-expanded={open} onClick={() => { setOpen((v) => !v); void armDevice(plan, true).then((next) => { if (next) setPerm(next); }); }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4" /></svg>
-        {unread.length > 0 && <span className="bell-count">{unread.length}</span>}
+        {count > 0 && <span className="bell-count">{count}</span>}
       </button>
       {open && (
         <div className="menu-pop notify-pop">
-          <strong>Notificações</strong>
-          <p className="muted">Alertas quando faltam {prefs.days.join(', ')} dia(s), ou os dias escolhidos em cada prazo. O aviso toca às 08:00, hora de Beira.</p>
+          <strong>Notificações{count > 0 ? ` · ${count}` : ''}</strong>
+          <p className="muted">Cada alteração da equipa entra aqui com o nome, o que foi feito e a hora. Os prazos avisam nos dias que escolheu. O alarme toca às 08:00, hora de Beira, mesmo com o site fechado, depois de permitir os avisos neste aparelho.</p>
           {perm !== 'granted' && (
             <button type="button" className="btn small" onClick={() => { void armDevice(plan, true).then((next) => { if (next) setPerm(next); }); }}>
               Permitir avisos neste aparelho
             </button>
           )}
           {perm === 'denied' && <p className="muted">Os avisos estão bloqueados neste navegador. A lista do sino continua a mostrar o que está programado.</p>}
-          {unread.length === 0 ? <div className="empty">Nada por ler.</div> : unread.map((a) => (
+          {unreadTeam.length > 0 && <div className="notify-split">Actualizações da equipa</div>}
+          {unreadTeam.map((a) => (
+            <TeamRow key={a.id} dbName={activityNotice(db, a, lang)} at={a.at} onOpen={() => { markTeam(a.id); setOpen(false); navigate(activityNotice(db, a, lang).href); }} action={<button type="button" className="btn ghost small" onClick={() => markTeam(a.id)}>Lida</button>} />
+          ))}
+          {unread.length === 0 && unreadTeam.length === 0 ? <div className="empty">Nada por ler.</div> : unread.map((a) => (
             <AlertRow key={a.id} alert={a} onOpen={() => { markRead(a.id); setOpen(false); navigate(a.href); }} action={<button type="button" className="btn ghost small" onClick={() => markRead(a.id)}>Lida</button>} />
           ))}
-          {seen.length > 0 && (
+          {(seenTeam.length > 0 || seen.length > 0) && (
             <div className="notify-read">
               <div className="notify-split">Lidas</div>
+              {seenTeam.map((a) => <TeamRow key={a.id} dbName={activityNotice(db, a, lang)} at={a.at} onOpen={() => { setOpen(false); navigate(activityNotice(db, a, lang).href); }} />)}
               {seen.map((a) => <AlertRow key={a.id} alert={a} onOpen={() => { setOpen(false); navigate(a.href); }} />)}
             </div>
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function TeamRow({ dbName, at, onOpen, action }: { dbName: { title: string; body: string; href: string }; at: string; onOpen: () => void; action?: ReactNode }) {
+  return (
+    <div className="notify-item">
+      <a href={dbName.href} onClick={(e) => { e.preventDefault(); onOpen(); }}>
+        <span>{dbName.title}<div className="muted">{dbName.body}</div><div className="muted">{formatDateTime(at)}</div></span>
+      </a>
+      {action}
     </div>
   );
 }

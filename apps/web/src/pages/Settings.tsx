@@ -51,12 +51,13 @@ export default function Settings() {
                   const days = on ? prefs.days.filter((d) => d !== n) : [...prefs.days, n];
                   const next = { ...prefs, days: days.length ? days : [n] };
                   setPrefs(next); writeAlertPrefs(next);
+                  void store.updateOwnProfile({ alertDays: next.days, alertSound: next.sound }).catch(() => undefined);
                 }} />{n} {n === 1 ? t('day') : t('days')}</label>;
               })}
             </div>
           </Field>
           <Field label={t('alert_sound')} span>
-            <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={prefs.sound} onChange={(e) => { const next = { ...prefs, sound: e.target.checked }; setPrefs(next); writeAlertPrefs(next); }} />{t('alert_sound_label')}</label>
+            <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={prefs.sound} onChange={(e) => { const next = { ...prefs, sound: e.target.checked }; setPrefs(next); writeAlertPrefs(next); void store.updateOwnProfile({ alertDays: next.days, alertSound: next.sound }).catch(() => undefined); }} />{t('alert_sound_label')}</label>
           </Field>
         </div>
       </Card>

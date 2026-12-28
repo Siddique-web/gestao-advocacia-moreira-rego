@@ -70,7 +70,7 @@ function StatusLine({ db, entity, entityId, full }: { db: ReturnType<typeof useD
   const who = (id?: string) => db.members.find((m) => m.id === id)?.name ?? 'Utilizador';
   return (
     <div className="muted" style={{ marginTop: 6 }}>
-      {shown.map((a) => <div key={a.id}>{a.from ? `${a.from} → ${a.to}` : `Estado ${a.to}`} · {who(a.authorId)} · {formatDateTime(a.at)}</div>)}
+      {shown.map((a) => <div key={a.id}>{a.from ? `${a.from} → ${a.to}` : a.field === 'estado' ? `Estado ${a.to}` : a.to} · {who(a.authorId)} · {formatDateTime(a.at)}</div>)}
     </div>
   );
 }

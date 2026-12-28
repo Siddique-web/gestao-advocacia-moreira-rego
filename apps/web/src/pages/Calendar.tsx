@@ -98,7 +98,7 @@ function EventRow({ e, onEdit, onToggle, can, showDate }: { e: CalendarEvent; on
           <Badge tone={e.done ? 'green' : 'neutral'}>{e.done ? 'Cumprido' : 'Por cumprir'}</Badge>
         </div>
         {db.activity.filter((a) => a.entity === 'events' && a.entityId === e.id).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 1).map((a) => (
-          <div className="muted" key={a.id}>{a.from} → {a.to} · {db.members.find((m) => m.id === a.authorId)?.name ?? 'Utilizador'} · {formatDateTime(a.at)}</div>
+          <div className="muted" key={a.id}>{a.from ? `${a.from} → ${a.to}` : a.to} · {db.members.find((m) => m.id === a.authorId)?.name ?? 'Utilizador'} · {formatDateTime(a.at)}</div>
         ))}
       </div>
       {can && <button className="btn ghost small" onClick={onToggle}>{e.done ? 'Reabrir' : 'Concluir'}</button>}

@@ -4,7 +4,7 @@ import type {
 import { emptyDb } from './types';
 import type { Change, DataProvider, UploadInput } from './provider';
 import { can, TABLE_RESOURCE, type Action, type Resource } from './rbac';
-import { formatDateTime, todayISO } from './format';
+import { formatDateTime, formatMZN, todayISO } from './format';
 
 export interface AppState {
   status: 'loading' | 'signedOut' | 'ready';
@@ -113,48 +113,48 @@ export class AppStore {
         authorId: this.state.session?.id,
       } as any);
     }
-    await this.recordStatus(table, existing, saved);
+    await this.recordChange(table, existing, saved);
     return saved;
   }
 
-  /** Guarda quem mudou o estado e a que horas, para a equipa acompanhar. */
-  private async recordStatus(table: TableName, existing: any, saved: any) {
+  /** Guarda quem alterou o quê, com o detalhe, para o sino de toda a equipa. */
+  private async recordChange(table: TableName, existing: any, saved: any, removed = false) {
+    if (table === 'activity') return;
+    const title = String(saved?.title || saved?.number || saved?.name || saved?.description || saved?.kind || 'Registo');
+    let field = 'acao';
     let from: string | undefined;
-    let to: string | undefined;
-    let title = '';
-    if (table === 'tasks') {
-      title = saved.title;
-      if (!existing) to = saved.status;
-      else if (existing.status !== saved.status) { from = existing.status; to = saved.status; }
-    } else if (table === 'cases') {
-      title = saved.number;
-      if (!existing) to = saved.status;
-      else if (existing.status !== saved.status) { from = existing.status; to = saved.status; }
-    } else if (table === 'invoices') {
-      title = saved.number;
-      if (existing && existing.status !== saved.status) { from = existing.status; to = saved.status; }
-    } else if (table === 'events') {
-      title = saved.title;
-      if (existing && existing.done !== saved.done) {
-        from = existing.done ? 'Cumprido' : 'Por cumprir';
-        to = saved.done ? 'Cumprido' : 'Por cumprir';
-      }
+    let to = removed ? 'Eliminado' : existing ? 'Actualizado' : 'Criado';
+    if (!removed && table === 'tasks' && (!existing || existing.status !== saved.status)) {
+      field = 'estado'; from = existing?.status; to = saved.status;
+    } else if (!removed && table === 'cases' && (!existing || existing.status !== saved.status)) {
+      field = 'estado'; from = existing?.status; to = saved.status;
+    } else if (!removed && table === 'invoices' && existing && existing.status !== saved.status) {
+      field = 'estado'; from = existing.status; to = saved.status;
+    } else if (!removed && table === 'events' && existing && existing.done !== saved.done) {
+      field = 'estado';
+      from = existing.done ? 'Cumprido' : 'Por cumprir';
+      to = saved.done ? 'Cumprido' : 'Por cumprir';
+    } else if (!removed && table === 'invoices' && !existing) {
+      to = `Criada · ${formatMZN(Number(saved.amount) || 0)}`;
+    } else if (!removed && table === 'documents' && !existing) {
+      to = 'Documento carregado';
     }
-    if (!to) return;
     const entry: Partial<Activity> = {
-      entity: table as Activity['entity'], entityId: saved.id, title, field: 'estado',
+      entity: table as Activity['entity'], entityId: saved.id, title, field,
       from, to, authorId: this.state.session?.id, at: new Date().toISOString(),
     };
     try {
       const row = await this.provider.upsert('activity', entry);
       this.apply({ table: 'activity', type: 'upsert', row });
-    } catch { /* a nuvem pode ainda não ter a tabela; o estado principal já ficou gravado */ }
+    } catch { /* a nuvem pode ainda não aceitar este tipo; o registo principal já ficou gravado */ }
   }
 
   async remove(table: TableName, id: string) {
     this.assert(TABLE_RESOURCE[table], 'delete');
+    const existing = (this.state.data[table] as any[]).find((r) => r.id === id);
     await this.provider.remove(table, id);
     this.apply({ table, type: 'delete', id });
+    if (existing) await this.recordChange(table, existing, existing, true);
   }
 
   moveTask(id: string, status: TaskStatus) {
@@ -195,11 +195,14 @@ export class AppStore {
     });
   }
 
-  async updateOwnProfile(patch: Partial<Pick<Member, 'name' | 'avatarUrl' | 'phone' | 'professionalId'>>) {
+  async updateOwnProfile(patch: Partial<Pick<Member, 'name' | 'avatarUrl' | 'phone' | 'professionalId' | 'alertDays' | 'alertSound'>>) {
     const me = this.state.session;
     if (!me) throw new Error('Sessão inválida.');
     const saved = await this.provider.upsert('members', { id: me.id, ...patch });
     this.apply({ table: 'members', type: 'upsert', row: saved });
+    if (patch.name || patch.phone || patch.professionalId || patch.avatarUrl) {
+      await this.recordChange('members', me, saved);
+    }
   }
 
   getDownloadUrl(path: string) { return this.provider.getDownloadUrl(path); }

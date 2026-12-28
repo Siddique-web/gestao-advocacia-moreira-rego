@@ -179,6 +179,32 @@ export interface ClientDebt {
   lawyers: string;
 }
 
+const ACTIVITY_KIND: Record<string, { pt: string; en: string; href: string }> = {
+  members: { pt: 'Equipa', en: 'Team', href: '/equipa' },
+  clients: { pt: 'Cliente', en: 'Client', href: '/clientes' },
+  cases: { pt: 'Processo', en: 'Case', href: '/casos' },
+  caseEvents: { pt: 'Andamento', en: 'Case note', href: '/casos' },
+  tasks: { pt: 'Tarefa', en: 'Task', href: '/tarefas' },
+  events: { pt: 'Prazo', en: 'Deadline', href: '/calendario' },
+  documents: { pt: 'Documento', en: 'Document', href: '/documentos' },
+  transactions: { pt: 'Movimento', en: 'Entry', href: '/financeiro' },
+  invoices: { pt: 'Fatura', en: 'Invoice', href: '/financeiro' },
+  provisionMoves: { pt: 'Provisão', en: 'Provision', href: '/provisao' },
+};
+
+export function activityNotice(db: Database, activity: { entity: string; title: string; field: string; from?: string; to: string; authorId?: string; at: string }, lang: 'pt' | 'en' = 'pt') {
+  const who = db.members.find((m) => m.id === activity.authorId)?.name ?? (lang === 'en' ? 'Someone' : 'Alguém');
+  const kind = ACTIVITY_KIND[activity.entity] ?? { pt: 'Registo', en: 'Record', href: '/' };
+  const label = lang === 'en' ? kind.en : kind.pt;
+  const change = activity.from ? `${activity.from} → ${activity.to}` : activity.to;
+  return {
+    title: `${who} · ${label}`,
+    body: `${activity.title}. ${change}.`,
+    href: kind.href,
+    kind: label,
+  };
+}
+
 export function clientDebts(db: Database): ClientDebt[] {
   const open = db.invoices.filter((i) => invoiceStatus(i) !== 'Pago');
   const ids = [...new Set(open.map((i) => i.clientId))];

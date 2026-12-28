@@ -41,6 +41,8 @@ create table if not exists public.members (
   professional_id text,
   phone text,
   status text not null default 'Ativo' check (status in ('Ativo', 'Inativo')),
+  alert_days integer[] default '{5}',
+  alert_sound boolean default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -185,7 +187,10 @@ create table if not exists public.invoices (
 create table if not exists public.activity (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.organizations (id),
-  entity text not null check (entity in ('tasks', 'cases', 'invoices', 'events')),
+  entity text not null check (entity in (
+    'members', 'clients', 'cases', 'caseEvents', 'tasks', 'events',
+    'documents', 'transactions', 'invoices', 'provisionMoves'
+  )),
   entity_id uuid not null,
   title text not null,
   field text not null default 'estado',
@@ -193,6 +198,7 @@ create table if not exists public.activity (
   "to" text not null,
   author_id uuid references public.members (id) on delete set null,
   at timestamptz not null default now(),
+  pushed_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

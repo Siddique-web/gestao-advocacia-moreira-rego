@@ -23,6 +23,11 @@ export function readAlertPrefs(): AlertPrefs {
   }
 }
 
+export function prefsFromMember(days?: number[], sound?: boolean): AlertPrefs | null {
+  if (!days?.length && sound == null) return null;
+  return { days: cleanDays(days?.length ? days : [DEFAULT_ALERT_DAYS]), sound: sound !== false };
+}
+
 export function writeAlertPrefs(prefs: AlertPrefs) {
   const next = { days: cleanDays(prefs.days), sound: prefs.sound };
   localStorage.setItem(KEY, JSON.stringify(next));

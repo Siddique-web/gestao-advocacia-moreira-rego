@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  URGENCY_LABEL, dashboardMetrics, formatCompactMZN, formatDate, formatDateTime, formatMZN, formatTime,
+  URGENCY_LABEL, activityNotice, dashboardMetrics, formatCompactMZN, formatDate, formatDateTime, formatMZN, formatTime,
   invoiceStatus, periodRange, provisionTotals, useDb, usePermission, type PeriodPreset,
 } from '@adv/shared';
 import { Badge, CHART_COLORS, Card, Empty, urgencyTone } from '../components/ui';
@@ -167,11 +167,10 @@ export default function Dashboard() {
       )}
       <Card title={lang === 'en' ? 'What the team did' : 'O que a equipa fez'}>
         {feed.length === 0 ? <Empty text={lang === 'en' ? 'Nothing yet. A change made by anyone appears here for the whole office.' : 'Ainda não há movimentos. O que uma pessoa alterar aparece aqui para todo o escritório.'} /> : feed.map((a) => {
-          const who = db.members.find((m) => m.id === a.authorId)?.name ?? (lang === 'en' ? 'Someone' : 'Alguém');
-          const kind = a.entity === 'tasks' ? (lang === 'en' ? 'Task' : 'Tarefa') : a.entity === 'cases' ? (lang === 'en' ? 'Case' : 'Processo') : a.entity === 'invoices' ? (lang === 'en' ? 'Invoice' : 'Fatura') : (lang === 'en' ? 'Deadline' : 'Prazo');
+          const note = activityNotice(db, a, lang);
           return (
             <div className="list-item" key={a.id}>
-              <div><strong>{who}</strong><div className="muted">{kind} · {a.title} · {a.from ? `${a.from} → ${a.to}` : a.to}</div></div>
+              <div><strong>{note.title}</strong><div className="muted">{note.body}</div></div>
               <span className="muted">{formatDateTime(a.at)}</span>
             </div>
           );

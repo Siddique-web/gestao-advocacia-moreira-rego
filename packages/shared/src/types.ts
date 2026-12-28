@@ -65,6 +65,9 @@ export interface Member extends Base {
   professionalId?: string;
   phone?: string;
   status: ActiveStatus;
+  /** Dias de aviso escolhidos por esta pessoa. Ficam na nuvem para o alarme tocar fora do site. */
+  alertDays?: number[];
+  alertSound?: boolean;
 }
 
 export interface Client extends Base {
@@ -177,11 +180,15 @@ export interface Invoice extends Base {
 }
 
 /** Histórico de mudanças de estado, visível para toda a equipa. */
+export type ActivityEntity =
+  | 'members' | 'clients' | 'cases' | 'caseEvents' | 'tasks' | 'events'
+  | 'documents' | 'transactions' | 'invoices' | 'provisionMoves';
+
 export interface Activity extends Base {
-  entity: 'tasks' | 'cases' | 'invoices' | 'events';
+  entity: ActivityEntity;
   entityId: string;
   title: string;
-  field: 'estado';
+  field: string;
   from?: string;
   to: string;
   authorId?: string;

@@ -33,7 +33,7 @@ export async function syncPhoneAlerts(plan: AlertPlan[]) {
   let heard: string[] = [];
   try { heard = JSON.parse((await AsyncStorage.getItem(HEARD)) || '[]'); } catch { heard = []; }
   heard = heard.filter((id) => id.endsWith(today));
-  for (const item of plan) {
+  for (const item of plan.slice(0, 60)) {
     const when = new Date(item.when);
     const past = !Number.isFinite(when.getTime()) || when.getTime() <= Date.now() + 4000;
     if (past && heard.includes(item.id + today)) continue;
