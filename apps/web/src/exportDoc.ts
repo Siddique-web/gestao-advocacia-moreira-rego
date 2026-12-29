@@ -53,7 +53,7 @@ h1 { font-size: 18px; margin: 0; color: #811F36; }
 .doc-title { margin: 8px 0 0; font-size: 15px; }
 h2 { font-size: 13px; margin: 18px 0 6px; color: #811F36; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5px; }
-th, td { border: 1px solid #e4e0ea; padding: 5px 6px; text-align: left; vertical-align: top; white-space: normal; overflow-wrap: break-word; word-wrap: break-word; word-break: break-word; line-height: 1.35; }
+th, td { border: 1px solid #e4e0ea; padding: 5px 6px; text-align: left; vertical-align: top; white-space: normal; overflow-wrap: break-word; word-wrap: break-word; line-height: 1.35; }
 th { background: #f7f2f4; color: #811F36; font-size: 9.5px; }
 thead { display: table-header-group; }
 tr, td, th { break-inside: avoid; page-break-inside: avoid; }
@@ -61,12 +61,13 @@ tr:nth-child(even) td { background: #faf9fb; }
 td.ord { text-align: center; }
 td.money { text-align: right; }
 td.banner { background: #fff !important; color: #1c1730; font-weight: 800; text-align: center; letter-spacing: .04em; word-break: normal; }
-table.form { border-collapse: collapse; }
-table.form th, table.form td { border: 1px solid #1c1730; background: #fff; text-align: center; color: #1c1730; }
-table.form th { font-size: 9px; font-weight: 800; line-height: 1.2; }
+table.form { border-collapse: collapse; min-width: 980px; }
+table.form th, table.form td { border: 1px solid #1c1730; background: #fff; text-align: center; vertical-align: middle; color: #1c1730; height: 22px; padding: 4px 5px; overflow-wrap: break-word; word-break: normal; }
+table.form th { font-size: 9px; font-weight: 800; line-height: 1.2; height: auto; }
 table.form tr:nth-child(even) td { background: #fff; }
 table.form td.ref, table.form td.party, table.form td.type, table.form td.status, table.form td.next, table.form td.obs { text-align: left; }
 table.form td.money { text-align: right; }
+table.form td.banner { height: 24px; letter-spacing: .04em; }
 .mast { text-align: center; margin: 4px 0 14px; }
 .mast .who { margin: 0; font-size: 15px; font-weight: 700; }
 .mast .docname { margin: 6px 0 0; font-size: 14px; font-weight: 800; letter-spacing: .06em; }
@@ -89,7 +90,8 @@ function paperInner(title: string, sections: DocSection[], logo: string, when: s
   const mark = logo
     ? `<img src="${logo}" alt="Moreira Rêgo" width="64" height="64" />`
     : `<div class="mark">MR</div>`;
-  const titleLine = bare || !title ? '' : `<p class="doc-title">${esc(title)}</p>`;
+  if (bare) return blocks;
+  const titleLine = !title ? '' : `<p class="doc-title">${esc(title)}</p>`;
   return `<header class="head">${mark}<div><h1>${FIRM}</h1><p class="place">${PLACE}</p>${titleLine}<p class="place">${esc(when)}</p></div></header>${blocks}`;
 }
 

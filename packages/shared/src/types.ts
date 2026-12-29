@@ -87,8 +87,8 @@ export interface Client extends Base {
 
 export interface Case extends Base {
   number: string;
-  court: string; // Tribunal / Secção
-  judge?: string; // Entidade
+  court: string; // Tribunal
+  judge?: string; // Secção
   area: Area;
   value: number; // Valor da causa (MZN)
   clientId: string;

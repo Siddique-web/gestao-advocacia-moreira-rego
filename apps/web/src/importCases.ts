@@ -6,14 +6,14 @@ import * as XLSX from 'xlsx';
 
 export const CASE_IMPORT_HEADERS = [
   'Número', 'Tribunal', 'Cliente', 'NUIT', 'Advogado', 'Área', 'Estado',
-  'Valor (MZN)', 'Data de abertura', 'Entidade', 'Dever do cliente', 'Dever do advogado', 'Descrição',
+  'Valor (MZN)', 'Data de abertura', 'Secção', 'Dever do cliente', 'Dever do advogado', 'Descrição',
 ] as const;
 
 const compact = (s: string) => normalize(s).replace(/[^a-z0-9]+/g, '');
 
 const COLUMNS: Record<string, string[]> = {
   number: ['numero', 'numerodoprocesso', 'nprocesso', 'nro', 'processo'],
-  court: ['tribunal', 'seccao', 'tribunalseccao'],
+  court: ['tribunal', 'tribunalseccao'],
   client: ['cliente', 'nomedocliente', 'denominacao'],
   nuit: ['nuit'],
   lawyer: ['advogado', 'advogados', 'responsavel', 'advogadoresponsavel'],
@@ -21,7 +21,7 @@ const COLUMNS: Record<string, string[]> = {
   status: ['estado'],
   value: ['valor', 'valordacausa', 'valormzn'],
   opened: ['datadeabertura', 'abertura', 'data'],
-  judge: ['entidade', 'juiz', 'magistrado'],
+  judge: ['seccao', 'entidade', 'juiz', 'magistrado'],
   clientDuty: ['deverdocliente', 'cabeaocliente'],
   lawyerDuty: ['deverdoadvogado', 'cabeaoadvogado'],
   description: ['descricao', 'descricaodocaso'],

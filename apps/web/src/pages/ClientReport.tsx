@@ -54,20 +54,17 @@ export default function ClientReport() {
         </header>
         <div className="case-scroll">
           <table>
-            <colgroup>{[6, 14, 16, 12, 12, 13, 16, 11].map((n, i) => <col key={`${n}-${i}`} style={{ width: `${n}%` }} />)}</colgroup>
+            <colgroup>{[6, 12, 15, 11, 14, 12, 18, 12].map((n, i) => <col key={`${n}-${i}`} style={{ width: `${n}%` }} />)}</colgroup>
             <thead><tr>{sheet.heads.map((lines) => <th key={lines.join('-')}>{lines.map((line, i) => <span key={line}>{i > 0 && <br />}{line}</span>)}</th>)}</tr></thead>
             <tbody>
-              {sheet.groups.flatMap((group) => {
-                const rows = group.rows.length ? group.rows : [{ ord: 0, ref: '', parties: '', value: '', type: '', status: '', next: '', obs: '' }];
-                return [
-                  <tr key={group.court}><td className="banner" colSpan={8}>{group.court}</td></tr>,
-                  ...rows.map((row) => (
-                    <tr key={`${group.court}-${row.ord}-${row.ref}`}>
-                      {cells(row).map((cell, i) => <td key={sheet.heads[i].join('-')} className={i === 0 ? 'ord' : i === 3 ? 'money' : undefined}>{cell}</td>)}
-                    </tr>
-                  )),
-                ];
-              })}
+              {sheet.groups.flatMap((group, gi) => [
+                group.court ? <tr key={`court-${gi}`}><td className="banner" colSpan={8}>{group.court}</td></tr> : null,
+                ...group.rows.map((row) => (
+                  <tr key={`${gi}-${row.ord}-${row.ref}`}>
+                    {cells(row).map((cell, i) => <td key={sheet.heads[i].join('-')} className={i === 0 ? 'ord' : i === 3 ? 'money' : undefined}>{String(cell).split('\n').map((line, n) => <span key={`${n}-${line}`}>{n > 0 && <br />}{line}</span>)}</td>)}
+                  </tr>
+                )),
+              ])}
             </tbody>
           </table>
         </div>
