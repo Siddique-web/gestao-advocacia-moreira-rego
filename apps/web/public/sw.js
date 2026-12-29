@@ -42,7 +42,16 @@ async function loadPlan() {
 }
 
 function show(title, body, tag, when) {
-  const opts = { body, tag, renotify: true, data: { tag, href: './' } };
+  const opts = {
+    body,
+    tag,
+    renotify: true,
+    requireInteraction: true,
+    silent: false,
+    vibrate: [400, 160, 400, 160, 700],
+    data: { tag, href: './' },
+    actions: [{ action: 'stop', title: 'Desligar alarme' }],
+  };
   const Trigger = self.TimestampTrigger;
   if (when > Date.now() + 15000 && typeof Trigger === 'function') {
     return self.registration.showNotification(title, { ...opts, showTrigger: new Trigger(when) });
@@ -89,12 +98,17 @@ self.addEventListener('push', (event) => {
     body: payload.body,
     tag: payload.tag,
     renotify: true,
+    requireInteraction: true,
+    silent: false,
+    vibrate: [400, 160, 400, 160, 700],
     data: { href: payload.href || './' },
+    actions: [{ action: 'stop', title: 'Desligar alarme' }],
   }));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  if (event.action === 'stop') return;
   const href = event.notification.data?.href || './';
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     const open = list.find((c) => 'focus' in c);

@@ -55,8 +55,15 @@ export async function showOfficeNotice(title: string, body: string, tag: string,
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   if ('serviceWorker' in navigator) {
     const reg = await navigator.serviceWorker.ready;
-    await reg.showNotification(title, { body, tag, data: { href } });
+    await reg.showNotification(title, {
+      body,
+      tag,
+      renotify: true,
+      requireInteraction: true,
+      silent: false,
+      data: { href },
+    } as NotificationOptions);
     return;
   }
-  new Notification(title, { body, tag });
+  new Notification(title, { body, tag, requireInteraction: true } as NotificationOptions);
 }

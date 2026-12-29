@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { activityNotice, alertPlan, formatDateTime, officeAlerts, useDb, useSession, type OfficeAlert } from '@adv/shared';
+import { activityNotice, alertPlan, formatDateTime, maputoDate, officeAlerts, useDb, useSession, type OfficeAlert } from '@adv/shared';
 import { prefsFromMember, readAlertPrefs, writeAlertPrefs } from '../alertPrefs';
 import { enableOfficePush, pushTeamUpdate, showOfficeNotice } from '../push';
 import { useI18n } from '../i18n';
 
-const SOUNDED = 'adv.alert.sounded';
 const READ = 'adv.alert.read';
 const READ_TEAM = 'adv.activity.read';
-const FIRED = 'adv.alert.fired';
+const STOPPED = 'adv.alert.stopped';
 const PUSHED = 'adv.activity.pushed';
 
 function loadIds(key: string): string[] {
@@ -57,6 +56,55 @@ async function playChime() {
   return true;
 }
 
+let alarmTimer: number | null = null;
+
+function stopAlarmSound() {
+  if (alarmTimer != null) window.clearInterval(alarmTimer);
+  alarmTimer = null;
+}
+
+function beepAlarm(ctx: AudioContext) {
+  const start = ctx.currentTime;
+  [880, 660, 880, 990].forEach((freq, index) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    const at = start + index * 0.28;
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(0.32, at + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(at);
+    osc.stop(at + 0.24);
+  });
+}
+
+async function startAlarmSound() {
+  const ctx = audioContext();
+  if (!ctx) return false;
+  if (ctx.state === 'suspended') {
+    try { await ctx.resume(); } catch { return false; }
+  }
+  if (ctx.state !== 'running') return false;
+  if (alarmTimer != null) return true;
+  beepAlarm(ctx);
+  alarmTimer = window.setInterval(() => {
+    if (ctx.state === 'running') beepAlarm(ctx);
+  }, 1400);
+  return true;
+}
+
+function stoppedToday(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STOPPED) || '{}') as { day?: string; ids?: string[] };
+    return raw.day === maputoDate() && Array.isArray(raw.ids) ? raw.ids.filter((id) => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 async function armDevice(alerts: { id: string; title: string; body: string; when: string }[], ask = false) {
   if (!('serviceWorker' in navigator) || !('Notification' in window)) return Notification.permission;
   if (ask && Notification.permission === 'default') await Notification.requestPermission();
@@ -73,19 +121,13 @@ async function armDevice(alerts: { id: string; title: string; body: string; when
   return Notification.permission;
 }
 
-async function fireDue(plan: { id: string; title: string; body: string; when: string }[], sound: boolean) {
-  const now = Date.now();
-  let fired: string[] = [];
-  try { fired = JSON.parse(localStorage.getItem(FIRED) || '[]'); } catch { fired = []; }
-  const due = plan.filter((a) => {
-    const when = new Date(a.when).getTime();
-    return Number.isFinite(when) && when <= now && !fired.includes(a.id);
-  });
-  if (due.length === 0) return;
-  for (const a of due.slice(0, 5)) await showOfficeNotice(a.title, a.body, a.id, '/');
-  const rang = sound ? await playChime() : true;
-  if (sound && !rang) return;
-  localStorage.setItem(FIRED, JSON.stringify([...fired, ...due.map((a) => a.id)].slice(-200)));
+async function closeAlarmNotices(ids: string[]) {
+  if (!('serviceWorker' in navigator)) return;
+  const reg = await navigator.serviceWorker.ready;
+  const notes = await reg.getNotifications();
+  for (const note of notes) {
+    if (ids.some((id) => note.tag === id || note.tag === `alarm:${id}` || note.tag.startsWith(`${id}:`))) note.close();
+  }
 }
 
 export default function Alerts() {
@@ -101,7 +143,9 @@ export default function Alerts() {
   const [readIds, setReadIds] = useState(() => loadIds(READ));
   const [readTeam, setReadTeam] = useState(() => loadIds(READ_TEAM));
   const [perm, setPerm] = useState(() => ('Notification' in window ? Notification.permission : 'denied'));
+  const [stopped, setStopped] = useState(stoppedToday);
   const [soundTick, setSoundTick] = useState(0);
+  const announced = useRef<Set<string>>(new Set());
   useEffect(() => {
     const sync = () => setPrefs(readAlertPrefs());
     window.addEventListener('adv-alert-prefs', sync);
@@ -126,8 +170,18 @@ export default function Alerts() {
   const seen = alerts.filter((a) => read.has(a.id));
   const unreadTeam = team.filter((a) => !readTeamSet.has(a.id));
   const seenTeam = team.filter((a) => readTeamSet.has(a.id));
-  const ringing = unread.filter((a) => a.sound);
+  const ringing = unread.filter((a) => a.sound && !stopped.includes(a.id));
   const count = unread.length + unreadTeam.length;
+  const alarmKey = ringing.map((a) => a.id).join('|');
+
+  function silenceAlarm() {
+    const ids = ringing.map((a) => a.id);
+    const next = [...new Set([...stoppedToday(), ...ids])];
+    localStorage.setItem(STOPPED, JSON.stringify({ day: maputoDate(), ids: next }));
+    setStopped(next);
+    stopAlarmSound();
+    void closeAlarmNotices(ids);
+  }
 
   function markRead(id: string) {
     setReadIds((prev) => {
@@ -194,17 +248,17 @@ export default function Alerts() {
   }, [db, lang, me?.id, prefs.sound]);
 
   useEffect(() => {
-    if (!prefs.sound || ringing.length === 0) return;
-    let heard: string[] = [];
-    try { heard = JSON.parse(sessionStorage.getItem(SOUNDED) || '[]'); } catch { heard = []; }
-    const fresh = ringing.filter((a) => !heard.includes(a.id));
-    if (fresh.length === 0) return;
-    void playChime().then((rang) => {
-      if (!rang) return;
-      sessionStorage.setItem(SOUNDED, JSON.stringify([...heard, ...fresh.map((a) => a.id)]));
-      for (const a of fresh.slice(0, 3)) void showOfficeNotice(a.title, a.body, a.id, a.href);
-    });
-  }, [ringing, prefs.sound, soundTick]);
+    if (!prefs.sound || ringing.length === 0) {
+      stopAlarmSound();
+      return;
+    }
+    void startAlarmSound();
+    for (const alert of ringing.slice(0, 4)) {
+      if (announced.current.has(alert.id)) continue;
+      announced.current.add(alert.id);
+      void showOfficeNotice(alert.title, alert.body, `alarm:${alert.id}`, alert.href);
+    }
+  }, [alarmKey, prefs.sound, soundTick]);
 
   useEffect(() => {
     const key = plan.map((a) => a.id + a.when).join('|');
@@ -212,11 +266,10 @@ export default function Alerts() {
       sessionStorage.setItem('adv.alert.armed', key);
       void armDevice(plan).then((next) => { if (next) setPerm(next); });
     }
-    void fireDue(plan, prefs.sound);
-    const timer = window.setInterval(() => { void fireDue(plan, prefs.sound); }, 30000);
-    const wake = () => { void unlockAudio().then(() => { void fireDue(plan, prefs.sound); setSoundTick((n) => n + 1); }); };
+    const wake = () => { void unlockAudio().then(() => { setSoundTick((n) => n + 1); }); };
+    const timer = window.setInterval(() => { setSoundTick((n) => n + 1); }, 30000);
     const next = plan.map((a) => new Date(a.when).getTime()).filter((t) => t > Date.now()).sort((a, b) => a - b)[0];
-    const soon = next && next - Date.now() < 86400000 ? window.setTimeout(() => { void fireDue(plan, prefs.sound); }, next - Date.now() + 400) : 0;
+    const soon = next && next - Date.now() < 86400000 ? window.setTimeout(() => { setSoundTick((n) => n + 1); }, next - Date.now() + 400) : 0;
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('pointerdown', wake);
     return () => {
@@ -225,9 +278,27 @@ export default function Alerts() {
       document.removeEventListener('visibilitychange', wake);
       window.removeEventListener('pointerdown', wake);
     };
-  }, [plan, prefs.sound]);
+  }, [plan]);
 
   return (
+    <>
+    {prefs.sound && ringing.length > 0 && (
+      <div className="alarm-screen" role="alertdialog" aria-modal="true" aria-labelledby="alarm-title">
+        <div className="alarm-card">
+          <h2 id="alarm-title">{lang === 'en' ? 'Alarm' : 'Alarme'}</h2>
+          <p className="muted">{lang === 'en' ? 'This alarm keeps sounding until you turn it off.' : 'Este alarme continua a tocar até o desligar.'}</p>
+          {ringing.map((alert) => (
+            <div className="alarm-item" key={alert.id}>
+              <strong>{alert.title}</strong>
+              <div>{alert.body}</div>
+            </div>
+          ))}
+          <div className="form-actions">
+            <button type="button" className="btn" onClick={silenceAlarm}>{lang === 'en' ? 'Turn off alarm' : 'Desligar alarme'}</button>
+          </div>
+        </div>
+      </div>
+    )}
     <div className="menu notify" ref={box}>
       <button type="button" className="btn ghost bell" aria-label={`Notificações, ${count} por ler`} aria-expanded={open} onClick={() => { setOpen((v) => !v); void armDevice(plan, true).then((next) => { if (next) setPerm(next); }); }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4" /></svg>
@@ -260,6 +331,7 @@ export default function Alerts() {
         </div>
       )}
     </div>
+    </>
   );
 }
 

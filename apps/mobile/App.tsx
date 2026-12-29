@@ -37,8 +37,8 @@ function Root() {
   }, [status, st]);
   useEffect(() => {
     if (status !== 'ready') return;
-    void syncPhoneAlerts(alertPlan(db)).catch(() => undefined);
-  }, [status, db]);
+    void syncPhoneAlerts(alertPlan(db, me?.alertDays?.length ? me.alertDays : [5])).catch(() => undefined);
+  }, [status, db, me?.alertDays]);
   useEffect(() => {
     if (status !== 'ready') return;
     const ids = db.activity.map((a) => a.id);

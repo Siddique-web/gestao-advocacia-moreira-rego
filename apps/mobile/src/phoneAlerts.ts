@@ -22,27 +22,48 @@ export async function syncPhoneAlerts(plan: AlertPlan[]) {
   if (!perm.granted) return;
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('prazos', {
-      name: 'Prazos, custos e dívidas',
-      importance: Notifications.AndroidImportance.HIGH,
+      name: 'Alarmes de prazos',
+      importance: Notifications.AndroidImportance.MAX,
       sound: 'default',
-      vibrationPattern: [0, 280, 160, 280],
+      vibrationPattern: [0, 500, 180, 500, 180, 800],
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      enableVibrate: true,
     });
   }
-  await Notifications.cancelAllScheduledNotificationsAsync();
-  const today = new Date().toISOString().slice(0, 10);
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  const keep = new Set(plan.map((item) => item.id));
+  for (const item of scheduled) {
+    const id = String(item.content.data?.alertId ?? '');
+    if (!keep.has(id)) await Notifications.cancelScheduledNotificationAsync(item.identifier);
+  }
+  const today = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
   let heard: string[] = [];
   try { heard = JSON.parse((await AsyncStorage.getItem(HEARD)) || '[]'); } catch { heard = []; }
   heard = heard.filter((id) => id.endsWith(today));
+  const already = new Set(scheduled.map((item) => String(item.content.data?.alertId ?? '')));
   for (const item of plan.slice(0, 60)) {
     const when = new Date(item.when);
     const past = !Number.isFinite(when.getTime()) || when.getTime() <= Date.now() + 4000;
-    if (past && heard.includes(item.id + today)) continue;
-    const date = past ? new Date(Date.now() + 8000) : when;
+    const content = {
+      title: item.title,
+      body: item.body,
+      sound: 'default' as const,
+      sticky: true,
+      autoDismiss: false,
+      priority: Notifications.AndroidNotificationPriority.MAX,
+      data: { alertId: item.id },
+    };
+    if (past) {
+      if (heard.includes(item.id + today)) continue;
+      await Notifications.scheduleNotificationAsync({ content, trigger: null });
+      heard.push(item.id + today);
+      continue;
+    }
+    if (already.has(item.id)) continue;
     await Notifications.scheduleNotificationAsync({
-      content: { title: item.title, body: item.body, sound: true },
-      trigger: { date, channelId: 'prazos' },
+      content,
+      trigger: { date: when, channelId: 'prazos' },
     });
-    if (past) heard.push(item.id + today);
   }
   await AsyncStorage.setItem(HEARD, JSON.stringify(heard));
 }

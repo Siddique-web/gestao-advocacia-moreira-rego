@@ -1,6 +1,6 @@
 import type { Client, Database, Invoice } from './types';
 import { PARTY_LABEL } from './types';
-import { addDays, daysUntil, formatDate, formatMZN, maputoDate } from './format';
+import { addDays, daysUntil, formatDate, formatDateTime, formatMZN, maputoDate, todayISO } from './format';
 import { invoiceStatus } from './selectors';
 
 export const DEFAULT_ALERT_DAYS = 5;
@@ -87,11 +87,13 @@ export function officeAlerts(db: Database, fallbackDays: number | number[] = DEF
     const kind: AlertKind = e.type === 'Reação' ? 'reacao' : e.type === 'Pronúncia' ? 'pronuncia' : e.type === 'Custo' ? 'custo' : e.type === 'Audiência' ? 'audiencia' : 'prazo';
     const who = e.party ? PARTY_LABEL[e.party] : copy.lawyer;
     const bits = [
-      `${copy[kind]}: ${whenText(days, lang)} (${formatDate(e.startAt)}).`,
+      `${copy[kind]}: ${whenText(days, lang)}. Data: ${formatDateTime(e.startAt)}.`,
       `${copy.who}: ${who}.`,
       caseNumber(e.caseId) ? `${copy.process} ${caseNumber(e.caseId)}.` : '',
       clientName(e.clientId) ? `${copy.client} ${clientName(e.clientId)}.` : '',
+      e.location ? `Local: ${e.location}.` : '',
       e.amount ? `${copy.value} ${formatMZN(e.amount)}.` : '',
+      e.notes ? e.notes : '',
       e.type === 'Pronúncia' ? copy.fine : '',
       e.type === 'Reação' ? copy.react : '',
     ].filter(Boolean);
@@ -144,28 +146,49 @@ export function alertPlan(db: Database, fallbackDays: number | number[] = DEFAUL
   const plans: AlertPlan[] = [];
   const leads = fallbackList(fallbackDays);
   const name = (id?: string) => db.clients.find((c) => c.id === id)?.name;
+  const caseNumber = (id?: string) => db.cases.find((c) => c.id === id)?.number;
   const add = (id: string, title: string, body: string, due: string, lead: number) => {
     const when = alertFireDate(due, lead);
     plans.push({ id, title, body, when: when.toISOString() });
   };
+  const whenLead = (lead: number) => (lead < 0 ? `${Math.abs(lead)} dia(s) em atraso` : lead === 0 ? 'é hoje' : lead === 1 ? 'falta 1 dia' : `faltam ${lead} dias`);
   for (const e of db.events) {
     if (e.done || e.type === 'Reunião') continue;
     const who = e.party ? PARTY_LABEL[e.party] : 'Advogado responsável';
-    const note = e.type === 'Reação' ? 'Expediente para reagir.' : e.type === 'Pronúncia' ? 'Evite a multa: pronuncie-se a tempo.' : '';
-    for (const lead of eventLeads(e.alertOn, e.alertDays, leads)) {
-      add(`e:${e.id}:${lead}`, e.title, `${e.type}. ${who}.${name(e.clientId) ? ` Cliente ${name(e.clientId)}.` : ''} ${note}`, maputoDate(e.startAt), lead);
-    }
+    const due = maputoDate(e.startAt);
+    const days = daysUntil(e.startAt);
+    const bodyFor = (lead: number) => [
+      `${e.type}: ${whenLead(lead)}. Data: ${formatDateTime(e.startAt)}.`,
+      `Quem cumpre: ${who}.`,
+      caseNumber(e.caseId) ? `Processo ${caseNumber(e.caseId)}.` : '',
+      name(e.clientId) ? `Cliente ${name(e.clientId)}.` : '',
+      e.location ? `Local: ${e.location}.` : '',
+      e.amount ? `Valor ${formatMZN(e.amount)}.` : '',
+      e.notes ? e.notes : '',
+      e.type === 'Pronúncia' ? 'Sem resposta a tempo há risco de multa.' : '',
+      e.type === 'Reação' ? 'Reaja dentro do prazo.' : '',
+    ].filter(Boolean).join(' ');
+    const chosen = eventLeads(e.alertOn, e.alertDays, leads);
+    for (const lead of chosen) add(`e:${e.id}:${lead}`, e.title, bodyFor(lead), due, lead);
+    if (!chosen.includes(0) && days >= 0) add(`e:${e.id}:0`, e.title, bodyFor(0), due, 0);
+    if (days < 0) add(`e:${e.id}:late:${todayISO()}`, e.title, bodyFor(days), todayISO(), 0);
   }
   for (const t of db.tasks) {
     if (t.status === 'Concluído' || !t.dueDate) continue;
-    for (const lead of leads) add(`t:${t.id}:${lead}`, t.title, `Tarefa programada para ${t.dueDate}.`, t.dueDate, lead);
+    const days = daysUntil(t.dueDate);
+    const body = `Tarefa: ${whenLead(days)}. Data: ${formatDate(t.dueDate)}.${caseNumber(t.caseId) ? ` Processo ${caseNumber(t.caseId)}.` : ''}${t.description ? ` ${t.description}` : ''}`;
+    for (const lead of leads) add(`t:${t.id}:${lead}`, t.title, body, t.dueDate, lead);
+    if (!leads.includes(0) && days >= 0) add(`t:${t.id}:0`, t.title, body, t.dueDate, 0);
+    if (days < 0) add(`t:${t.id}:late:${todayISO()}`, t.title, body, todayISO(), 0);
   }
   for (const i of db.invoices) {
     if (invoiceStatus(i) === 'Pago') continue;
-    for (const lead of leads) add(`i:${i.id}:${lead}`, `${name(i.clientId) ?? 'Cliente'} ainda não pagou`, `Fatura ${i.number}: ${formatMZN(i.amount)}. Devia ser paga até ${i.dueDate}. Não deixe esta dívida esquecida.`, i.dueDate, lead);
-    if (invoiceStatus(i) === 'Vencido') {
-      add(`i:${i.id}:late`, `${name(i.clientId) ?? 'Cliente'} ainda não pagou`, `Fatura ${i.number}: ${formatMZN(i.amount)}. A data limite ${i.dueDate} já passou.`, i.dueDate, 0);
-    }
+    const days = daysUntil(i.dueDate);
+    const title = `${name(i.clientId) ?? 'Cliente'} ainda não pagou`;
+    const body = `Fatura ${i.number}: ${formatMZN(i.amount)}. ${days < 0 ? `A data limite ${formatDate(i.dueDate)} já passou.` : `Devia ser paga até ${formatDate(i.dueDate)}.`} ${whenLead(days)}.${caseNumber(i.caseId) ? ` Processo ${caseNumber(i.caseId)}.` : ''}`;
+    for (const lead of leads) add(`i:${i.id}:${lead}`, title, body, i.dueDate, lead);
+    if (!leads.includes(0) && days >= 0) add(`i:${i.id}:0`, title, body, i.dueDate, 0);
+    if (days < 0) add(`i:${i.id}:late:${todayISO()}`, title, body, todayISO(), 0);
   }
   return plans.sort((a, b) => a.when.localeCompare(b.when)).slice(0, 120);
 }
