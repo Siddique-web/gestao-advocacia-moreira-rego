@@ -11,7 +11,7 @@ export type ActiveStatus = (typeof ACTIVE_STATUSES)[number];
 
 export const AREAS = [
   'Cível', 'Laboral', 'Criminal', 'Comercial/Societário',
-  'Fiscal/Tributário', 'Administrativo', 'Família', 'Disciplinar', 'Outras',
+  'Fiscal/Tributário', 'Administrativo', 'Família', 'Transgressão', 'Outras',
 ] as const;
 export type Area = (typeof AREAS)[number];
 
@@ -87,8 +87,8 @@ export interface Client extends Base {
 
 export interface Case extends Base {
   number: string;
-  court: string; // Vara / Tribunal / Secção
-  judge?: string; // Juiz / Magistrado / Entidade
+  court: string; // Tribunal / Secção
+  judge?: string; // Entidade
   area: Area;
   value: number; // Valor da causa (MZN)
   clientId: string;

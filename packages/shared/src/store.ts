@@ -6,6 +6,13 @@ import type { Change, DataProvider, UploadInput } from './provider';
 import { can, TABLE_RESOURCE, type Action, type Resource } from './rbac';
 import { formatDateTime, formatMZN, todayISO } from './format';
 
+function withCurrentArea(data: Database): Database {
+  return {
+    ...data,
+    cases: data.cases.map((c) => ((c.area as string) === 'Disciplinar' ? { ...c, area: 'Transgressão' } : c)),
+  };
+}
+
 export interface AppState {
   status: 'loading' | 'signedOut' | 'ready';
   session: Member | null;
@@ -52,7 +59,7 @@ export class AppStore {
   }
 
   private async bootstrap(member: Member) {
-    const data = await this.provider.loadAll();
+    const data = withCurrentArea(await this.provider.loadAll());
     this.unsubscribeRealtime?.();
     this.set({ session: member, data, status: 'ready', error: null });
     this.unsubscribeRealtime = this.provider.subscribe((c) => this.apply(c));
@@ -72,7 +79,7 @@ export class AppStore {
   async refresh() {
     if (this.state.status !== 'ready' || !this.state.session) return;
     const started = this.rev;
-    const data = await this.provider.loadAll();
+    const data = withCurrentArea(await this.provider.loadAll());
     if (this.state.status !== 'ready' || this.rev !== started) return;
     this.set({ data });
   }
@@ -83,8 +90,9 @@ export class AppStore {
     let list: any[] = [...data[c.table]];
     if (c.type === 'delete') list = list.filter((r) => r.id !== c.id);
     else {
-      const i = list.findIndex((r) => r.id === c.row.id);
-      if (i >= 0) list[i] = c.row; else list.push(c.row);
+      const row = c.table === 'cases' && (c.row.area as string) === 'Disciplinar' ? { ...c.row, area: 'Transgressão' } : c.row;
+      const i = list.findIndex((r) => r.id === row.id);
+      if (i >= 0) list[i] = row; else list.push(row);
     }
     data[c.table] = list;
     let session = this.state.session;

@@ -6,14 +6,14 @@ import * as XLSX from 'xlsx';
 
 export const CASE_IMPORT_HEADERS = [
   'Número', 'Tribunal', 'Cliente', 'NUIT', 'Advogado', 'Área', 'Estado',
-  'Valor (MZN)', 'Data de abertura', 'Juiz', 'Dever do cliente', 'Dever do advogado', 'Descrição',
+  'Valor (MZN)', 'Data de abertura', 'Entidade', 'Dever do cliente', 'Dever do advogado', 'Descrição',
 ] as const;
 
 const compact = (s: string) => normalize(s).replace(/[^a-z0-9]+/g, '');
 
 const COLUMNS: Record<string, string[]> = {
   number: ['numero', 'numerodoprocesso', 'nprocesso', 'nro', 'processo'],
-  court: ['tribunal', 'vara', 'seccao', 'varatribunal', 'varatribunalseccao'],
+  court: ['tribunal', 'seccao', 'tribunalseccao'],
   client: ['cliente', 'nomedocliente', 'denominacao'],
   nuit: ['nuit'],
   lawyer: ['advogado', 'advogados', 'responsavel', 'advogadoresponsavel'],
@@ -21,7 +21,7 @@ const COLUMNS: Record<string, string[]> = {
   status: ['estado'],
   value: ['valor', 'valordacausa', 'valormzn'],
   opened: ['datadeabertura', 'abertura', 'data'],
-  judge: ['juiz', 'magistrado', 'entidade'],
+  judge: ['entidade', 'juiz', 'magistrado'],
   clientDuty: ['deverdocliente', 'cabeaocliente'],
   lawyerDuty: ['deverdoadvogado', 'cabeaoadvogado'],
   description: ['descricao', 'descricaodocaso'],
@@ -122,6 +122,7 @@ function parseDate(raw: string): string | null {
 function pickArea(raw: string): Area | null {
   if (!raw.trim()) return 'Cível';
   const key = compact(raw);
+  if (key === 'disciplinar') return 'Transgressão';
   return AREAS.find((a) => compact(a) === key) ?? null;
 }
 

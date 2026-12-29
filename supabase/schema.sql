@@ -73,7 +73,7 @@ create table if not exists public.cases (
   judge text,
   area text not null check (area in (
     'Cível', 'Laboral', 'Criminal', 'Comercial/Societário', 'Fiscal/Tributário',
-    'Administrativo', 'Família', 'Disciplinar', 'Outras'
+    'Administrativo', 'Família', 'Transgressão', 'Outras'
   )),
   value numeric(14, 2) not null default 0,
   client_id uuid not null references public.clients (id) on delete restrict,

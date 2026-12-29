@@ -6,7 +6,7 @@ const STATUS: Record<string, string> = {
 };
 const AREA: Record<string, string> = {
   Cível: 'Civil', Laboral: 'Labour', Criminal: 'Criminal', 'Comercial/Societário': 'Commercial / corporate',
-  'Fiscal/Tributário': 'Tax', Administrativo: 'Administrative', Família: 'Family', Disciplinar: 'Disciplinary', Outras: 'Other',
+  'Fiscal/Tributário': 'Tax', Administrativo: 'Administrative', Família: 'Family', Transgressão: 'Transgression', Outras: 'Other',
 };
 
 const COURTS = [

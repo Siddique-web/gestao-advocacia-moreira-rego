@@ -87,8 +87,8 @@ function CaseForm({ initial, lawyers, onClose }: { initial: Partial<Case>; lawye
       <form className="form" onSubmit={submit}>
         <Field label="Número do processo" error={errs.number}><Input value={d.number ?? ''} onChange={(e) => set('number', e.target.value)} /></Field>
         <Field label="Estado"><select className="input" value={d.status} onChange={(e) => set('status', e.target.value as Case['status'])}>{CASE_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></Field>
-        <Field label="Vara / Tribunal / Secção" error={errs.court} span><Input value={d.court ?? ''} onChange={(e) => set('court', e.target.value)} /></Field>
-        <Field label="Juiz / Magistrado / Entidade"><Input value={d.judge ?? ''} onChange={(e) => set('judge', e.target.value)} /></Field>
+        <Field label="Tribunal / Secção" error={errs.court} span><Input value={d.court ?? ''} onChange={(e) => set('court', e.target.value)} /></Field>
+        <Field label="Entidade"><Input value={d.judge ?? ''} onChange={(e) => set('judge', e.target.value)} /></Field>
         <Field label="Área do direito"><select className="input" value={d.area} onChange={(e) => set('area', e.target.value as Case['area'])}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></Field>
         <Field label="Cliente" error={errs.clientId}><select className="input" value={d.clientId ?? ''} onChange={(e) => set('clientId', e.target.value)}><option value="">Selecione…</option>{db.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
         <Field label="Valor da causa (MZN)"><Input inputMode="decimal" value={valueTxt} onChange={(e) => setValueTxt(e.target.value)} /></Field>
